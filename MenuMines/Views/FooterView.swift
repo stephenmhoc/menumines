@@ -1,10 +1,12 @@
 import SwiftUI
 
 struct FooterView: View {
+    var game: GameKind = .minesweeper
     let isGameComplete: Bool
     let puzzleType: PuzzleType
     let canReset: Bool
-    let isFlagMode: Bool
+    /// Whether clicks mark cells, with a flag say, instead of playing them.
+    let isMarkingMode: Bool
     /// Finished text for the result, once there is one.
     var shareText: String?
     /// The day on the board, when it's an earlier one.
@@ -14,7 +16,15 @@ struct FooterView: View {
     /// Why reset is unavailable, when the puzzle type alone doesn't say.
     var resetLockedHint: String?
     let onReset: () -> Void
-    let onToggleFlagMode: () -> Void
+    let onToggleMarkingMode: () -> Void
+    var canUndo = false
+    var onUndo: () -> Void = {}
+    var canShowSolution = false
+    var onShowSolution: () -> Void = {}
+    /// Told when the help goes away, since it may have taken the keyboard.
+    var onHelpClosed: () -> Void = {}
+    /// Whether the player would see the rules if they came up now.
+    var canShowRules: () -> Bool = { true }
     let onCopy: () -> Void
     var onReturnToToday: () -> Void = {}
     var onDailyHistory: () -> Void = {}
@@ -75,13 +85,25 @@ struct FooterView: View {
             Spacer(minLength: 0)
 
             HStack(spacing: 2) {
-                Toggle(isOn: Binding(get: { isFlagMode }, set: { _ in onToggleFlagMode() })) {
-                    Image(systemName: isFlagMode ? "flag.fill" : "flag")
+                if game == .beacons, !isGameComplete {
+                    Button(action: onUndo) {
+                        Image(systemName: "arrow.uturn.backward")
+                    }
+                    .buttonStyle(FooterIconButtonStyle())
+                    // The gear menu shows ⌘Z too, but a menu that isn't open answers no shortcuts.
+                    .keyboardShortcut("z", modifiers: .command)
+                    .disabled(!canUndo)
+                    .help(String(localized: "undo_menu_item"))
+                    .accessibilityLabel(String(localized: "undo_menu_item"))
+                }
+
+                Toggle(isOn: Binding(get: { isMarkingMode }, set: { _ in onToggleMarkingMode() })) {
+                    Image(systemName: game.markingModeSymbol(isOn: isMarkingMode))
                 }
                 .toggleStyle(FooterIconToggleStyle())
                 .disabled(isGameComplete)
-                .help(String(localized: "flag_mode_button_help"))
-                .accessibilityLabel(String(localized: "controls_flag_mode"))
+                .help(game.markingModeHelp)
+                .accessibilityLabel(game.markingModeName)
 
                 Button {
                     showControls.toggle()
@@ -89,11 +111,15 @@ struct FooterView: View {
                     Image(systemName: "questionmark.circle")
                 }
                 .buttonStyle(FooterIconButtonStyle())
-                .help(String(localized: "controls_button_accessibility"))
+                .help(game.helpTitle)
                 .popover(isPresented: $showControls) {
-                    ControlsPopoverView()
+                    ControlsPopoverView(game: game)
                 }
-                .accessibilityLabel(String(localized: "controls_button_accessibility"))
+                .accessibilityLabel(game.helpTitle)
+                .task { await showRulesOnce() }
+                .onChange(of: showControls) { _, isShowing in
+                    if !isShowing { onHelpClosed() }
+                }
 
                 gearMenu
             }
@@ -101,18 +127,31 @@ struct FooterView: View {
         .frame(width: GameBoardView.width, height: Self.height)
     }
 
+    /// Everyone knows Minesweeper. Beacons explains itself the first time it's opened.
+    private func showRulesOnce() async {
+        let key = Constants.SettingsKeys.hasSeenBeaconsRules
+        guard game == .beacons, !UserDefaults.standard.bool(forKey: key) else { return }
+        // A popover needs its button to be on screen first. Gone again by then, or fading out,
+        // it's for next time.
+        try? await Task.sleep(for: .milliseconds(300))
+        guard !Task.isCancelled, canShowRules() else { return }
+        UserDefaults.standard.set(true, forKey: key)
+        showControls = true
+    }
+
     /// As tall as its icon buttons. The panel's height is worked out from it.
     static let height = FooterIconMetrics.size
 
-    /// Spelled out while there's room, and an icon beside a finished game's Copy and Share,
-    /// where the words would push the footer past the board.
+    /// Spelled out while there's room, and an icon beside a finished game's Copy and Share, or a
+    /// game with an Undo button, where the words would push the footer past the board. Today's
+    /// calendar page, not a curved arrow, which would say Undo.
     @ViewBuilder
     private var returnToTodayButton: some View {
         let title = String(localized: "return_to_today_button")
         Group {
-            if isGameComplete {
+            if isGameComplete || game == .beacons {
                 Button(action: onReturnToToday) {
-                    Image(systemName: "arrow.uturn.backward")
+                    Image(systemName: "calendar")
                         .accessibilityLabel(title)
                 }
             } else {
@@ -144,6 +183,7 @@ struct FooterView: View {
             }
         }
         .buttonStyle(.bordered)
+        .keyboardShortcut("c", modifiers: .command)
         .fixedSize()
         .accessibilityLabel(String(localized: "copy_result_button"))
     }
@@ -161,6 +201,15 @@ struct FooterView: View {
             .keyboardShortcut("r", modifiers: .command)
             .disabled(!canReset)
             .accessibilityHint(canReset ? resetAction.hint : (resetLockedHint ?? puzzleType.resetLockedHint))
+
+            if game == .beacons {
+                Button(String(localized: "undo_menu_item"), action: onUndo)
+                    .keyboardShortcut("z", modifiers: .command)
+                    .disabled(!canUndo)
+
+                Button(String(localized: "show_solution_menu_item"), action: onShowSolution)
+                    .disabled(!canShowSolution)
+            }
 
             Divider()
 
@@ -206,14 +255,45 @@ struct FooterView: View {
     }
 }
 
-extension GameState {
+extension GameKind {
+    var markingModeName: String {
+        switch self {
+        case .minesweeper: String(localized: "controls_flag_mode")
+        case .beacons: String(localized: "controls_mark_mode")
+        }
+    }
+
+    var markingModeHelp: String {
+        switch self {
+        case .minesweeper: String(localized: "flag_mode_button_help")
+        case .beacons: String(localized: "mark_mode_help")
+        }
+    }
+
+    /// What the "?" button is called. Beacons has rules to explain, not only controls.
+    var helpTitle: String {
+        switch self {
+        case .minesweeper: String(localized: "controls_button_accessibility")
+        case .beacons: String(localized: "beacons_rules_title")
+        }
+    }
+
+    func markingModeSymbol(isOn: Bool) -> String {
+        switch self {
+        case .minesweeper: isOn ? "flag.fill" : "flag"
+        case .beacons: isOn ? "xmark.square.fill" : "xmark.square"
+        }
+    }
+}
+
+extension GameSession {
     /// Why reset is unavailable. A daily carried over from its day isn't today's puzzle, and
     /// once today's is played, only continuous play deals another board.
     var resetLockedHint: String {
         if isCarriedOverDaily {
             return String(localized: "reset_locked_hint_carried_over")
         }
-        if !puzzleType.isPastDay, status != .playing, isDailyPuzzleComplete() {
+        if !puzzleType.isPastDay, status != .playing, record.isTodayComplete {
             return String(localized: "reset_locked_hint_daily_done")
         }
         return puzzleType.resetLockedHint
@@ -309,9 +389,9 @@ private struct ResultShareButton: View {
         isGameComplete: false,
         puzzleType: .daily,
         canReset: true,
-        isFlagMode: false,
+        isMarkingMode: false,
         onReset: {},
-        onToggleFlagMode: {},
+        onToggleMarkingMode: {},
         onCopy: {},
         onStats: {},
         onSettings: {},
@@ -325,9 +405,9 @@ private struct ResultShareButton: View {
         isGameComplete: true,
         puzzleType: .random,
         canReset: true,
-        isFlagMode: true,
+        isMarkingMode: true,
         onReset: {},
-        onToggleFlagMode: {},
+        onToggleMarkingMode: {},
         onCopy: {},
         onStats: {},
         onSettings: {},

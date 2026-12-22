@@ -95,6 +95,18 @@ struct BoardPalette {
     var wrongFlag: Color
     var mine: Color
 
+    // Beacons
+    /// The fill of each region, in an order that sets neighbours apart.
+    var regions: [Color]
+    /// Beacons, notes and borders, over any region.
+    var regionInk: Color
+    /// A beacon once the puzzle is solved.
+    var regionLitInk: Color
+
+    func region(_ index: Int) -> Color {
+        regions[min(max(index, 0), regions.count - 1)]
+    }
+
     /// The colour for a count of adjacent mines. Anything past eight takes eight's.
     func number(_ adjacentMines: Int) -> Color {
         numbers[min(max(adjacentMines, 1), numbers.count) - 1]
@@ -154,7 +166,10 @@ extension BoardPalette {
             ],
             flag: Color(nsColor: .systemRed),
             wrongFlag: Color(nsColor: .secondaryLabelColor),
-            mine: Color.primary
+            mine: Color.primary,
+            regions: RegionColors.classic(isDark: isDark),
+            regionInk: isDark ? .white : .black,
+            regionLitInk: isDark ? Color(1.00, 0.86, 0.35) : Color(0.62, 0.12, 0.00)
         )
     }
 
@@ -204,7 +219,10 @@ extension BoardPalette {
             numbers: numbers,
             flag: Color(0.88, 0.05, 0.05),
             wrongFlag: Color(white: isDark ? 0.62 : 0.40),
-            mine: isDark ? Color(white: 0.95) : .black
+            mine: isDark ? Color(white: 0.95) : .black,
+            regions: RegionColors.retro(isDark: isDark),
+            regionInk: isDark ? .white : .black,
+            regionLitInk: isDark ? Color(1.00, 1.00, 0.30) : Color(0.60, 0.00, 0.00)
         )
     }
 
@@ -253,7 +271,10 @@ extension BoardPalette {
             numbers: numbers,
             flag: Color(nsColor: .systemRed),
             wrongFlag: isDark ? Color(0.70, 0.66, 0.60) : Color(0.42, 0.38, 0.32),
-            mine: isDark ? Color(0.94, 0.91, 0.86) : Color(0.16, 0.12, 0.08)
+            mine: isDark ? Color(0.94, 0.91, 0.86) : Color(0.16, 0.12, 0.08),
+            regions: RegionColors.forest(isDark: isDark),
+            regionInk: isDark ? Color(0.97, 0.94, 0.88) : Color(0.14, 0.10, 0.06),
+            regionLitInk: isDark ? Color(1.00, 0.80, 0.35) : Color(0.52, 0.12, 0.02)
         )
     }
 
@@ -289,7 +310,65 @@ extension BoardPalette {
             ],
             flag: Color(1.00, 0.30, 0.45),
             wrongFlag: Color(white: 0.62),
-            mine: Color(white: 0.95)
+            mine: Color(white: 0.95),
+            regions: RegionColors.midnight(isDark: isDark),
+            regionInk: Color(0.90, 0.95, 1.00),
+            regionLitInk: Color(1.00, 0.92, 0.30)
         )
+    }
+}
+
+// MARK: - Regions
+
+/// Beacons' region colours. Worked out rather than picked by eye: in each set every two are
+/// clearly different (in OKLab), those with neighbouring numbers most of all, and both inks
+/// stand out on all nine. `BoardThemeTests` measures them, so check there after a change.
+private enum RegionColors {
+    static func classic(isDark: Bool) -> [Color] {
+        isDark ? [
+            Color(0.19, 0.39, 0.49), Color(0.49, 0.19, 0.44), Color(0.19, 0.49, 0.19),
+            Color(0.11, 0.28, 0.11), Color(0.11, 0.11, 0.28), Color(0.56, 0.42, 0.55),
+            Color(0.35, 0.13, 0.13), Color(0.21, 0.21, 0.56), Color(0.49, 0.31, 0.19)
+        ] : [
+            Color(0.93, 0.77, 0.54), Color(0.62, 0.58, 1.00), Color(0.58, 1.00, 0.93),
+            Color(0.90, 0.52, 0.55), Color(0.50, 0.77, 0.86), Color(1.00, 0.58, 0.97),
+            Color(0.50, 0.86, 0.50), Color(1.00, 1.00, 0.58), Color(1.00, 0.88, 1.00)
+        ]
+    }
+
+    static func retro(isDark: Bool) -> [Color] {
+        isDark ? [
+            Color(0.28, 0.06, 0.04), Color(0.58, 0.43, 0.35), Color(0.25, 0.09, 0.58),
+            Color(0.04, 0.28, 0.04), Color(0.58, 0.09, 0.09), Color(0.04, 0.04, 0.28),
+            Color(0.08, 0.51, 0.08), Color(0.58, 0.15, 0.58), Color(0.13, 0.38, 0.51)
+        ] : [
+            Color(1.00, 0.69, 0.90), Color(0.30, 0.85, 0.76), Color(1.00, 0.89, 0.35),
+            Color(1.00, 0.35, 0.57), Color(0.30, 0.62, 0.85), Color(0.85, 0.62, 0.30),
+            Color(0.78, 0.46, 1.00), Color(0.35, 1.00, 0.35), Color(0.80, 1.00, 1.00)
+        ]
+    }
+
+    static func forest(isDark: Bool) -> [Color] {
+        isDark ? [
+            Color(0.14, 0.36, 0.36), Color(0.30, 0.12, 0.12), Color(0.48, 0.19, 0.48),
+            Color(0.48, 0.42, 0.36), Color(0.10, 0.24, 0.10), Color(0.10, 0.10, 0.24),
+            Color(0.19, 0.48, 0.19), Color(0.19, 0.22, 0.48), Color(0.48, 0.22, 0.19)
+        ] : [
+            Color(0.63, 0.96, 0.96), Color(0.88, 0.73, 0.51), Color(0.51, 0.54, 0.88),
+            Color(0.96, 0.77, 0.96), Color(0.96, 0.96, 0.56), Color(0.46, 0.74, 0.80),
+            Color(0.80, 0.49, 0.46), Color(0.51, 0.88, 0.51), Color(0.89, 0.53, 0.92)
+        ]
+    }
+
+    static func midnight(isDark: Bool) -> [Color] {
+        isDark ? [
+            Color(0.24, 0.28, 0.40), Color(0.04, 0.04, 0.20), Color(0.08, 0.40, 0.08),
+            Color(0.33, 0.07, 0.11), Color(0.15, 0.09, 0.46), Color(0.46, 0.28, 0.09),
+            Color(0.46, 0.09, 0.46), Color(0.04, 0.20, 0.04), Color(0.28, 0.46, 0.46)
+        ] : [
+            Color(0.16, 0.42, 0.55), Color(0.05, 0.05, 0.26), Color(0.55, 0.11, 0.18),
+            Color(0.10, 0.48, 0.10), Color(0.11, 0.18, 0.55), Color(0.26, 0.07, 0.05),
+            Color(0.55, 0.39, 0.22), Color(0.48, 0.11, 0.55), Color(0.05, 0.26, 0.05)
+        ]
     }
 }

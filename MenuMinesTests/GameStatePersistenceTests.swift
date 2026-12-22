@@ -241,8 +241,9 @@ struct GameStatePersistenceTests {
         #expect(gameState.status == .notStarted)
         #expect(gameState.elapsedTime == 0)
         #expect(gameState.flagCount == 0)
-        #expect(gameState.selectedRow == 0)
-        #expect(gameState.selectedCol == 0)
+        let opening = Board.openingCell(forSeed: todaySeed)
+        #expect(gameState.selectedRow == opening.row)
+        #expect(gameState.selectedCol == opening.col)
     }
 
     @Test("GameState restored restores from snapshot")
@@ -746,8 +747,11 @@ struct GameStatePersistenceTests {
         #expect(gameState.status == .notStarted)
         #expect(gameState.elapsedTime == 0)
         #expect(gameState.flagCount == 0)
-        #expect(gameState.selectedRow == 0)
-        #expect(gameState.selectedCol == 0)
+        // Today's puzzle, which starts on its marked cell.
+        let opening = Board.openingCell(forSeed: gameState.dailySeed)
+        #expect(gameState.puzzleType == .daily)
+        #expect(gameState.selectedRow == opening.row)
+        #expect(gameState.selectedCol == opening.col)
     }
 
     @Test("Reset restores the canonical starting board")

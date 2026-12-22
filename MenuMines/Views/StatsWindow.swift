@@ -5,6 +5,8 @@ import SwiftUI
 @Observable
 final class StatsNavigation {
     var tab: StatsTab = .summary
+    /// The game whose figures these are.
+    var game: GameKind = .minesweeper
 }
 
 /// The Statistics window: the summary, the Daily History calendar and recent results, with
@@ -12,21 +14,27 @@ final class StatsNavigation {
 struct StatsWindow: View {
     static let width: CGFloat = 380
 
-    let gameState: GameState
+    let library: GameLibrary
     var navigation = StatsNavigation()
     /// Takes the player to a past day's board. The window can't do that itself: it has to
     /// come down and the game panel has to open.
-    var onPlayDay: (Int64) -> Void = { _ in }
+    var onPlayDay: (GameKind, Int64) -> Void = { _, _ in }
     /// Told the height the content wants, so the window can grow or shrink to it.
     var onContentHeightChange: (CGFloat) -> Void = { _ in }
 
-    @State private var showResetConfirmation = false
+    /// The game whose statistics the player is being asked about. Held from the moment they ask,
+    /// since the window can be turned to another game with the question still up.
+    @State private var gameToReset: GameKind?
     @AppStorage(Constants.SettingsKeys.showStreaks) private var showStreaks = true
 
     private var selectedTab: StatsTab { navigation.tab }
 
     private var store: StatsStore {
-        StatsStore.shared
+        StatsStore.of(navigation.game)
+    }
+
+    private var session: GameSession {
+        library.session(for: navigation.game) ?? library.current
     }
 
     private var hasAnyResult: Bool {
@@ -39,8 +47,8 @@ struct StatsWindow: View {
     /// The size the content wants at full height, for the window to open at. The window's
     /// own copy scrolls, so it has no height of its own to give.
     @MainActor
-    static func idealContentSize(gameState: GameState, navigation: StatsNavigation) -> NSSize {
-        NSHostingView(rootView: StatsWindow(gameState: gameState, navigation: navigation, isMeasuring: true))
+    static func idealContentSize(library: GameLibrary, navigation: StatsNavigation) -> NSSize {
+        NSHostingView(rootView: StatsWindow(library: library, navigation: navigation, isMeasuring: true))
             .fittingSize
     }
 
@@ -54,11 +62,24 @@ struct StatsWindow: View {
 
     private var content: some View {
         VStack(spacing: 0) {
+            if library.games.count > 1 {
+                gamePicker
+            }
             selectedContent
             footer
         }
         .frame(width: Self.width)
         .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var gamePicker: some View {
+        Picker(String(localized: "game_picker"), selection: Bindable(navigation).game) {
+            ForEach(library.games) { Text($0.name).tag($0) }
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .fixedSize()
+        .padding(.top, 16)
     }
 
     private var window: some View {
@@ -85,15 +106,26 @@ struct StatsWindow: View {
                 .fixedSize()
             }
         }
-        .alert(String(localized: "stats_reset_confirmation_title"), isPresented: $showResetConfirmation) {
+        .alert(
+            resetTitle,
+            isPresented: Binding(get: { gameToReset != nil }, set: { if !$0 { gameToReset = nil } }),
+            presenting: gameToReset
+        ) { game in
             Button(String(localized: "stats_reset_confirmation_cancel"), role: .cancel) {}
                 .keyboardShortcut(.defaultAction)
             Button(String(localized: "stats_reset_confirmation_confirm"), role: .destructive) {
-                store.reset()
+                StatsStore.of(game).reset()
             }
-        } message: {
+        } message: { _ in
             Text(String(localized: Self.resetMessageKey))
         }
+    }
+
+    private var resetTitle: String {
+        guard library.games.count > 1, let gameToReset else {
+            return String(localized: "stats_reset_confirmation_title")
+        }
+        return String(localized: "stats_reset_confirmation_title_game \(gameToReset.name)")
     }
 
     /// With iCloud, a reset reaches every Mac signed in to it, and the warning has to say so.
@@ -122,13 +154,16 @@ struct StatsWindow: View {
             }
         case .history:
             DailyCompletionCalendarView(
-                todaySeed: gameState.currentDaySeed,
+                todaySeed: session.currentDaySeed,
+                launchSeed: navigation.game.launchSeed,
                 onTheDay: store.dailyResultsBySeed,
                 later: store.pastDailyResultsBySeed,
-                inProgress: gameState.pastDailySeedsInProgress,
-                carriedOver: gameState.carriedOverDailySeed,
-                onPlay: onPlayDay
+                inProgress: session.pastDailySeedsInProgress,
+                carriedOver: session.carriedOverDailySeed,
+                onPlay: { onPlayDay(navigation.game, $0) }
             )
+            // Each game's calendar has its own first day and its own selection.
+            .id(navigation.game)
             .padding(.horizontal, 20)
             .padding(.top, 16)
         case .recent:
@@ -260,14 +295,14 @@ struct StatsWindow: View {
     private var footer: some View {
         HStack {
             Button(String(localized: "stats_reset_button")) {
-                showResetConfirmation = true
+                gameToReset = navigation.game
             }
             .disabled(!hasAnyResult)
             .accessibilityHint(String(localized: "stats_reset_accessibility_hint"))
 
             Spacer()
 
-            if Leaderboard.isAvailable {
+            if Leaderboard.isAvailable, navigation.game.leaderboardID != nil {
                 Button(String(localized: "leaderboard_button")) {
                     Leaderboard.show()
                 }
@@ -358,5 +393,5 @@ enum StatsRecentResults {
 // MARK: - Previews
 
 #Preview("Statistics - Empty") {
-    StatsWindow(gameState: GameState(board: Board(dailySeed: 20260725)))
+    StatsWindow(library: GameLibrary(sessions: [MinesweeperSession(board: Board(dailySeed: 20260725))]))
 }

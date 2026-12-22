@@ -9,9 +9,9 @@ struct CellView: View {
     let isChordReady: Bool
     var isStartHint: Bool = false
     let isFlagMode: Bool
-    /// How long after a loss this cell's mine appears, so the mines spread out from the one
-    /// that went off instead of all landing at once.
-    var mineRevealDelay: Double = 0
+    /// How long after the game ends this cell's mine, or the flag a win puts on it, appears, so
+    /// they spread out from the cell that ended it instead of all landing at once.
+    var endRevealDelay: Double = 0
     let onReveal: () -> Void
     let onFlag: () -> Void
     var onChord: () -> Void = {}
@@ -54,10 +54,10 @@ struct CellView: View {
         // Declarative animations only. Wrapping these state changes in `withAnimation`
         // opens a global transaction, so the reveal cascade the same click triggers across
         // the other 80 cells gets animated too, which reads as the board wobbling. Reveals
-        // themselves stay instant: only hover, a flag going down and a lost game's mines move.
+        // themselves stay instant: only hover, a flag going down and a finished game's mines move.
         .animation(.easeOut(duration: 0.08), value: isHovered)
-        .animation(motion(.easeOut(duration: 0.12)), value: isFlagged)
-        .animation(isLostMine ? motion(.easeOut(duration: 0.12).delay(mineRevealDelay)) : nil, value: isLostMine)
+        .animation(motion(.easeOut(duration: 0.12).delay(gameStatus == .won ? endRevealDelay : 0)), value: isFlagged)
+        .animation(isLostMine ? motion(.easeOut(duration: 0.12).delay(endRevealDelay)) : nil, value: isLostMine)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityLabel)
         .accessibilityHint(accessibilityHint)
@@ -236,13 +236,13 @@ extension CellView: Equatable {
             && lhs.isChordReady == rhs.isChordReady
             && lhs.isStartHint == rhs.isStartHint
             && lhs.isFlagMode == rhs.isFlagMode
-            && lhs.mineRevealDelay == rhs.mineRevealDelay
+            && lhs.endRevealDelay == rhs.endRevealDelay
     }
 }
 
 /// The ring for the keyboard selection and a number ready to chord: the accent, lined with
 /// the background colour so it still stands out from the tiles when the accent is Graphite.
-private struct MarkerRing: View {
+struct MarkerRing: View {
     let cornerRadius: CGFloat
 
     var body: some View {

@@ -15,10 +15,6 @@ import GameKit
 /// file, and the direct build has no provisioning profile to carry it.
 @MainActor
 enum Leaderboard {
-    /// Matches the recurring leaderboard configured in App Store Connect, which resets daily
-    /// at 00:00 UTC to line up with the puzzle itself.
-    static let dailyTimeID = "com.merimerimeri.MenuMines.daily.time"
-
     private static let pendingScoreKey = "pendingLeaderboardScore"
 
     /// A score still waiting to reach Game Center.
@@ -41,12 +37,21 @@ enum Leaderboard {
         todaySeed: Int64
     ) -> Int? {
         guard puzzleType.isRanked, won, seed == todaySeed else { return nil }
-        let seconds = Int(elapsedTime)
+        let seconds = elapsedTime.wholeSeconds
         return seconds > 0 ? seconds : nil
     }
 
     /// Submits a finished game's time, if it counts.
-    static func submitDailyTime(elapsedTime: TimeInterval, puzzleType: PuzzleType, won: Bool, seed: Int64) {
+    static func submitDailyTime(
+        game: GameKind,
+        elapsedTime: TimeInterval,
+        puzzleType: PuzzleType,
+        won: Bool,
+        seed: Int64
+    ) {
+        // Only one game has a leaderboard, so a score doesn't say which it's from. Before a second
+        // gets one, a queued score has to.
+        guard game.leaderboardID != nil else { return }
         guard let seconds = submittableSeconds(
             elapsedTime: elapsedTime,
             puzzleType: puzzleType,
@@ -130,7 +135,7 @@ enum Leaderboard {
             score.seconds,
             context: 0,
             player: GKLocalPlayer.local,
-            leaderboardIDs: [dailyTimeID]
+            leaderboardIDs: [GameKind.minesweeper.leaderboardID].compactMap { $0 }
         ) { error in
             guard let error else { return }
             // GameKit doesn't promise which thread this arrives on.

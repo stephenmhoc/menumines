@@ -208,6 +208,8 @@ extension GamePanelTests {
         AppWindows.playPastDay(seed: yesterdaySeed(), gameState: state)
         try await settle()
         try selectSafeCell(in: state)
+        // The panel wasn't opened by a key, so the first press only shows the selection.
+        try await press(Key.space, in: controller)
         try await press(Key.space, in: controller)
         try #require(state.status == .playing)
 

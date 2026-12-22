@@ -22,6 +22,14 @@ struct LocalizationTests {
         #expect(String(localized: "flag_count_accessibility \(0) \(12)") == "0 flags placed, 12 mines remaining")
     }
 
+    @Test("Beacons' counter, share text and cells fill in their values")
+    func beacons() {
+        #expect(String(localized: "beacons_count_accessibility \(4) \(9)") == "4 of 9 beacons placed")
+        #expect(String(localized: "beacons_share_shown \("02:10")") == "Looked at the solution after 02:10")
+        #expect(String(localized: "beacons_share_header_replay \("Jan 5, 2027")") == "MenuMines Beacons replay · Jan 5, 2027")
+        #expect(String(localized: "beacons_cell_label \(1) \(2) \(3) \("empty")") == "Row 1, Column 2, region 3, empty")
+    }
+
     @Test("Cells and selection announcements give the row and column first")
     func cellLabel() {
         let state = String(localized: "cell_state_covered")

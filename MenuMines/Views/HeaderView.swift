@@ -1,10 +1,12 @@
 import SwiftUI
 
 struct HeaderView: View {
+    var game: GameKind = .minesweeper
     let status: GameStatus
     /// Read only by the clock, so the tick each second redraws the clock and nothing else.
     let elapsedTime: () -> TimeInterval
-    let flagCount: Int
+    /// The player's marks on the board: flags, or beacons.
+    let markCount: Int
     let canReset: Bool
     var isHoldingCell: Bool = false
     /// What the reset command does with this board.
@@ -37,25 +39,33 @@ struct HeaderView: View {
         }
     }
 
-    private var flagCountAccessibilityLabel: String {
-        // Flagging is uncapped, so an over-flagged board would otherwise announce
-        // a negative number of mines remaining.
-        let remaining = max(0, Board.mineCount - flagCount)
-        return String(localized: "flag_count_accessibility \(flagCount) \(remaining)")
+    private var markCountAccessibilityLabel: String {
+        switch game {
+        case .minesweeper:
+            // Flagging is uncapped, so an over-flagged board would otherwise announce
+            // a negative number of mines remaining.
+            let remaining = max(0, game.fullMarkCount - markCount)
+            return String(localized: "flag_count_accessibility \(markCount) \(remaining)")
+        case .beacons:
+            return String(localized: "beacons_count_accessibility \(markCount) \(game.fullMarkCount)")
+        }
     }
 
     var body: some View {
         HStack {
             HStack(spacing: 4) {
-                FlagGlyph(size: 12)
+                switch game {
+                case .minesweeper: FlagGlyph(size: 12)
+                case .beacons: BeaconGlyph(size: 12)
+                }
                 // Read like the clock, so not localized. VoiceOver gets it in words.
-                Text(verbatim: "\(flagCount)/\(Board.mineCount)")
+                Text(verbatim: "\(markCount)/\(game.fullMarkCount)")
                     .font(.system(size: 14, weight: .medium))
                     .monospacedDigit()
             }
             .frame(minWidth: 60, alignment: .leading)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(flagCountAccessibilityLabel)
+            .accessibilityLabel(markCountAccessibilityLabel)
 
             Spacer()
 
@@ -140,21 +150,21 @@ private struct FaceButtonStyle: ButtonStyle {
 // MARK: - Previews
 
 #Preview("Not Started") {
-    HeaderView(status: .notStarted, elapsedTime: { 0 }, flagCount: 0, canReset: true, onReset: {})
+    HeaderView(status: .notStarted, elapsedTime: { 0 }, markCount: 0, canReset: true, onReset: {})
         .padding()
 }
 
 #Preview("Playing") {
-    HeaderView(status: .playing, elapsedTime: { 125 }, flagCount: 3, canReset: true, onReset: {})
+    HeaderView(status: .playing, elapsedTime: { 125 }, markCount: 3, canReset: true, onReset: {})
         .padding()
 }
 
 #Preview("Won") {
-    HeaderView(status: .won, elapsedTime: { 89 }, flagCount: 10, canReset: true, onReset: {})
+    HeaderView(status: .won, elapsedTime: { 89 }, markCount: 10, canReset: true, onReset: {})
         .padding()
 }
 
 #Preview("Lost") {
-    HeaderView(status: .lost, elapsedTime: { 45 }, flagCount: 5, canReset: true, onReset: {})
+    HeaderView(status: .lost, elapsedTime: { 45 }, markCount: 5, canReset: true, onReset: {})
         .padding()
 }

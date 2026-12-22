@@ -212,7 +212,8 @@ struct RecordedProgressSaveTests {
         try playSomeMoves(state)
 
         // No panel close, no quit: whatever is on disk now is what a relaunch gets.
-        let saved = try #require(GamePersistenceCoordinator.restorePastDaily(seed: yesterday))
+        let saved = GameState.restored()
+        #expect(saved.playPastDay(seed: yesterday))
         #expect(saved.board == state.board)
         #expect(saved.flagCount == 1)
         #expect(saved.clickCount == state.clickCount)

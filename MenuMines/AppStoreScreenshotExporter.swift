@@ -255,7 +255,7 @@ private struct AppStoreScreenshotCanvas: View {
 private struct ScreenshotMenuSurface: View {
     let variant: AppStoreScreenshotVariant
 
-    private var state: GameState {
+    private var state: MinesweeperSession {
         ScreenshotFixture.state(for: variant)
     }
 
@@ -582,10 +582,10 @@ private struct ScreenshotFooterView: View {
 }
 
 private enum ScreenshotFixture {
-    static func state(for variant: AppStoreScreenshotVariant) -> GameState {
+    static func state(for variant: AppStoreScreenshotVariant) -> MinesweeperSession {
         switch variant {
         case .daily:
-            let state = GameState(
+            let state = MinesweeperSession(
                 board: Board(seed: AppStoreScreenshotVariant.seed),
                 dailySeed: AppStoreScreenshotVariant.seed,
                 puzzleType: .random
@@ -595,7 +595,7 @@ private enum ScreenshotFixture {
             return state
         case .playing:
             let board = playingBoard()
-            let state = GameState(
+            let state = MinesweeperSession(
                 board: board,
                 dailySeed: AppStoreScreenshotVariant.seed,
                 puzzleType: .random
@@ -607,7 +607,7 @@ private enum ScreenshotFixture {
             state.selectedCol = 6
             return state
         case .complete:
-            let state = GameState(
+            let state = MinesweeperSession(
                 board: completedBoard(),
                 dailySeed: AppStoreScreenshotVariant.seed,
                 puzzleType: .random

@@ -54,7 +54,7 @@ extension StatsStore {
         guard !hasDailyResult(forSeed: result.dailySeed) else { return false }
 
         setPastDailyResults([result] + storedPastDailyResults)
-        StatsSync.sync()
+        syncSoon()
         return true
     }
 
@@ -72,7 +72,7 @@ extension StatsStore {
         var bySeed = Self.firstBySeed(storedPastDailyResults)
         var changed = false
 
-        for result in incoming where result.puzzleType == .pastDaily {
+        for result in incoming where result.puzzleType == .pastDaily && result.isPlausibleDailyResult {
             if let resetAt, result.completedAt <= resetAt { continue }
             if let existing = bySeed[result.dailySeed], !Self.isFirst(result, before: existing) { continue }
             bySeed[result.dailySeed] = result

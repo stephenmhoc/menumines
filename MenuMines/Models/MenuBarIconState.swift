@@ -70,11 +70,13 @@ func menuBarIconState(
     gameStatus: GameStatus,
     isPaused: Bool,
     isDailyComplete: Bool,
-    puzzleType: PuzzleType = .daily
+    puzzleType: PuzzleType = .daily,
+    isCurrentDay: Bool = true
 ) -> MenuBarIconState {
-    // The icon is the prompt to play today's puzzle, so a finished random game, replay or
-    // past daily mustn't look like today is done, and an unfinished one mustn't hide that it is.
-    if puzzleType != .daily, gameStatus != .playing {
+    // The icon is the prompt to play today's puzzle, so a finished random game, replay, past
+    // daily or daily carried over from an earlier day mustn't look like today is done, and an
+    // unfinished one mustn't hide that it is.
+    if puzzleType != .daily || !isCurrentDay, gameStatus != .playing {
         return isDailyComplete ? .complete : .incomplete
     }
 

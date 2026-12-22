@@ -34,5 +34,14 @@ enum Constants {
 
         /// The board's look, as a `BoardTheme` raw value. Absent means Classic.
         static let boardTheme = "com.menumines.boardTheme"
+
+        /// The game the panel shows, as a `GameKind` raw value. Absent means the first one.
+        static let selectedGame = "com.menumines.selectedGame"
+
+        /// Set once Beacons has been opened, so that it explains its rules the first time only.
+        static let hasSeenBeaconsRules = "com.menumines.hasSeenBeaconsRules"
+
+        /// Set once the app has been launched, so that the game shows itself the first time only.
+        static let hasLaunched = "com.menumines.hasLaunched"
     }
 }

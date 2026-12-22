@@ -59,7 +59,7 @@ struct PastDailyCloudTests {
         sync(store, with: cloud)
 
         #expect(Set(cloud.allKeys) == ["results.202603", "past.202603", "past.202604"])
-        #expect(DailyResultsCloud.pastMonthKey(forSeed: 2026_03_02) == "past.202603")
+        #expect(cloud.allKeys.contains("past.202603"))
 
         // The keys a version without past dailies reads hold nothing it can't decode.
         let onTheDay = try results(in: cloud, prefix: DailyResultsCloud.monthKeyPrefix)

@@ -6,6 +6,8 @@ enum GameStatus: String, Equatable, Codable {
     case playing
     case won
     case lost
+
+    var isFinished: Bool { self == .won || self == .lost }
 }
 
 /// Direction for keyboard navigation.
@@ -13,18 +15,22 @@ enum Direction {
     case up, down, left, right
 }
 
-/// Observable game state that owns the board and manages game logic.
+/// A game being played: everything the games share, whichever is on the board.
+///
+/// This holds the rules for daily puzzles, past days, replays and random boards, the clock, the
+/// reset lock, saving, and recording results. A subclass adds a board and what the player can do
+/// to it, by overriding what's under "What a game supplies".
 @Observable
-final class GameState {
-    // Settable so that GamePersistenceCoordinator can rebuild a saved game. Views only read these.
-    var board: Board
+class GameSession {
+    let game: GameKind
+
+    // Settable so that a subclass, or a test, can put a game in any state. Views only read these.
     var status: GameStatus = .notStarted
     var elapsedTime: TimeInterval = 0
-    var flagCount: Int = 0
     var selectedRow: Int = 0
     var selectedCol: Int = 0
     var dailySeed: Int64
-    var puzzleType: PuzzleType = .daily
+    var puzzleType: PuzzleType
     var isPaused: Bool = false
     /// The current puzzle day, so that anything showing it updates when the day changes.
     private(set) var currentDaySeed: Int64 = seedFromDate(Date())
@@ -32,30 +38,116 @@ final class GameState {
     /// player goes back to a game that finished hours ago, and a loss on the first move goes
     /// from not started straight to lost.
     private(set) var finishedGameCount = 0
-    /// Count of correctly marked mines at the time of winning (before auto-flagging).
-    /// Used for share text to show player's actual skill.
-    /// Persisted, because winning auto-flags every mine — recomputing it from a restored
-    /// board would always report a perfect 12/12 regardless of how the player actually did.
-    var markedMinesAtWin: Int = 0
-    /// Cells the player opened themselves, excluding everything a cascade opened for free.
-    var clickCount: Int = 0
-    /// Chord reveals the player performed.
-    var chordCount: Int = 0
-    /// Most cells opened by a single action, cascade included.
-    var largestOpening: Int = 0
-    /// What the player did, in order, for sharing.
-    var playLog: [PlayStep] = []
+    /// What there is to say about the game that last ended here. Nil until one has, and for a
+    /// board that was already finished when it was put in place.
+    private(set) var outcome: GameOutcome?
     /// Goes up when a past daily's saved progress changes. That lives in UserDefaults, which
     /// views can't observe, so they read it through this.
     private var pastDailyProgressRevision = 0
     /// A random game the player was in the middle of when they went to a past day, so that
     /// Back to Today returns to it. Kept in memory only, like every random game.
-    private var parkedRandomGame: GameSnapshot?
+    private var parkedRandomGame: (any SessionSnapshot)?
 
+    /// Which days are finished on this Mac.
+    let record: DailyRecord
     /// Timer for tracking elapsed game time.
     private let gameTimer = GameTimer()
     /// Handles VoiceOver announcements with debouncing.
     private let announcer = AccessibilityAnnouncer()
+
+    private var savedGames: any SessionSnapshot.Type { game.snapshotType }
+
+    init(game: GameKind, dailySeed: Int64, puzzleType: PuzzleType) {
+        self.game = game
+        self.dailySeed = dailySeed
+        self.puzzleType = puzzleType
+        record = DailyRecord(game)
+        gameTimer.onTick = { [weak self] elapsed in
+            self?.elapsedTime = elapsed
+        }
+    }
+
+    // MARK: - What a game supplies
+
+    // What has no sensible answer here stops the app if a game forgets it, which its first test
+    // finds. A silent default would be saved in someone's results.
+
+    /// The size of the board, for moving round it.
+    var boardSize: (rows: Int, cols: Int) {
+        fatalError("\(Self.self) must override boardSize")
+    }
+
+    /// Puts a new, untouched board in place and clears anything counted about the last one.
+    func deal(seed: Int64, type: PuzzleType) {
+        fatalError("\(Self.self) must override deal(seed:type:)")
+    }
+
+    /// The game on the board, to be saved.
+    func makeSnapshot() -> any SessionSnapshot {
+        fatalError("\(Self.self) must override makeSnapshot()")
+    }
+
+    /// Puts a saved game's board in place. The rest of it (status, clock, day, selection) is done
+    /// already. The snapshot is always this game's own `GameKind.snapshotType`.
+    func restoreBoard(from snapshot: any SessionSnapshot) {
+        fatalError("\(Self.self) must override restoreBoard(from:)")
+    }
+
+    /// Makes a freshly dealt board look the way a finished one did, as near as a result can say.
+    func finishBoard(from stats: DailyStats) {
+        fatalError("\(Self.self) must override finishBoard(from:)")
+    }
+
+    /// Marks the player has on the board: flags, or beacons.
+    var markCount: Int {
+        fatalError("\(Self.self) must override markCount")
+    }
+
+    /// Where the keyboard's selection starts on a new board.
+    var startingCell: (row: Int, col: Int) { (0, 0) }
+
+    /// What VoiceOver says about the selected cell.
+    var selectedCellDescription: String {
+        fatalError("\(Self.self) must override selectedCellDescription")
+    }
+
+    /// Does what a click on a cell does, or Space or Return on the selected one.
+    /// - Parameter marking: Whether the footer's marking mode is on, so that a click marks.
+    func activate(row: Int, col: Int, marking: Bool) {
+        fatalError("\(Self.self) must override activate(row:col:marking:)")
+    }
+
+    /// Puts the player's mark on a cell or takes it off, as a right-click or F does: a flag, or
+    /// a note that a cell is ruled out.
+    func mark(row: Int, col: Int) {
+        fatalError("\(Self.self) must override mark(row:col:)")
+    }
+
+    /// Whether there's a move to take back. Not every game lets one be.
+    var canUndo: Bool { false }
+    func undo() {}
+
+    /// Whether the player can give up and see the solution, in a game that offers it.
+    var canShowSolution: Bool { false }
+    func showSolution() {}
+
+    /// Text for sharing a finished game, or nil if it isn't finished.
+    func shareText(for date: Date? = nil) -> String? {
+        fatalError("\(Self.self) must override shareText(for:)")
+    }
+
+    /// What VoiceOver says when a game is lost.
+    /// - Parameter detail: What the banner says about it, if it says anything.
+    func lossAnnouncement(detail: String?) -> String {
+        fatalError("\(Self.self) must override lossAnnouncement(detail:)")
+    }
+
+    /// The date of the puzzle on the board. A random puzzle's seed isn't a date.
+    var puzzleDate: Date {
+        puzzleType == .random ? Date() : dateFromSeed(dailySeed) ?? Date()
+    }
+
+    // MARK: - Reset lock
 
     /// Whether continuous play mode is enabled.
     private var isContinuousPlayEnabled: Bool {
@@ -80,7 +172,7 @@ final class GameState {
         if puzzleType == .daily, status == .playing {
             return false
         }
-        if isDailyPuzzleComplete() {
+        if record.isTodayComplete {
             return isContinuousPlayEnabled
         }
         return true
@@ -94,7 +186,7 @@ final class GameState {
         case .pastDaily:
             return status == .notStarted ? .restartPastDaily : .replayPastDaily
         case .daily, .random:
-            if isContinuousPlayEnabled && isDailyPuzzleComplete() {
+            if isContinuousPlayEnabled && record.isTodayComplete {
                 return .newGame
             }
             // Only today's own board is restarted. Anything else, a random board or a daily
@@ -109,138 +201,7 @@ final class GameState {
         puzzleType == .daily && status == .playing && dailySeed < currentDaySeed
     }
 
-    init(board: Board, dailySeed: Int64 = seedFromDate(Date()), puzzleType: PuzzleType = .daily) {
-        self.board = board
-        self.dailySeed = dailySeed
-        self.puzzleType = puzzleType
-        gameTimer.onTick = { [weak self] elapsed in
-            self?.elapsedTime = elapsed
-        }
-    }
-
-    /// The day's safe opening cell, marked for the player until they make their first reveal.
-    ///
-    /// Daily, past daily and replay boards start fully covered, so this is how a player knows
-    /// where to begin without the board being moved for them. Random puzzles have no marked
-    /// cell: their first click is made safe instead.
-    var startHint: (row: Int, col: Int)? {
-        guard puzzleType.usesDailyBoard, status == .notStarted else { return nil }
-        let opening = Board.openingCell(forSeed: dailySeed)
-        guard case .hidden = board.cells[opening.row][opening.col].state else { return nil }
-        return opening
-    }
-
-    /// Generates a Wordle-style share text for the completed game.
-    /// - Parameter date: The date to use for the header (defaults to the puzzle's own date).
-    /// - Returns: The formatted share text, or nil if the game is not complete.
-    func shareText(for date: Date? = nil) -> String? {
-        ShareTextGenerator.generate(
-            status: status,
-            elapsedTime: elapsedTime,
-            markedMinesCount: countCorrectlyMarkedMines(),
-            play: PlaySummary(
-                clickCount: clickCount,
-                chordCount: chordCount,
-                largestOpening: largestOpening,
-                steps: playLog
-            ),
-            puzzleType: puzzleType,
-            date: date ?? puzzleDate
-        )
-    }
-
-    /// The date of the puzzle on the board. A random puzzle's seed isn't a date.
-    private var puzzleDate: Date {
-        puzzleType == .random ? Date() : dateFromSeed(dailySeed) ?? Date()
-    }
-
-    /// Counts the number of flags placed on actual mines.
-    /// For won games, returns the count captured before auto-flagging to reflect player skill.
-    private func countCorrectlyMarkedMines() -> Int {
-        if status == .won {
-            return markedMinesAtWin
-        }
-        return countFlaggedMines()
-    }
-
-    /// Reveals the cell at the given position.
-    /// If the cell is already revealed with a number, performs a chord reveal instead.
-    func reveal(row: Int, col: Int) {
-        guard status == .notStarted || status == .playing else { return }
-        guard row >= 0, row < Board.rows, col >= 0, col < Board.cols else { return }
-
-        if case .revealed(let adjacentMines) = board.cells[row][col].state, adjacentMines > 0 {
-            chordReveal(row: row, col: col)
-            return
-        }
-
-        guard case .hidden = board.cells[row][col].state else { return }
-
-        let isFirstClick = (status == .notStarted)
-        if isFirstClick {
-            // Daily boards already ship with a safe, marked opening, and must not be
-            // touched: clearing an area around the player's click is what made two people
-            // playing the same day play different boards. Random puzzles are not compared
-            // to anyone, so they keep the forgiving first-click-is-always-safe behaviour.
-            if !puzzleType.usesDailyBoard {
-                board.clearAreaForOpening(centerRow: row, centerCol: col, seed: dailySeed)
-            }
-            startTimer()
-            status = .playing
-        }
-
-        clickCount += 1
-        switch board.reveal(row: row, col: col) {
-        case .mine:
-            logStep(.open)
-            finishAsLost()
-        case .safe(let revealed):
-            largestOpening = max(largestOpening, revealed)
-            logStep(revealed > 1 ? .cascade : .open)
-            finishIfWon()
-        }
-
-        saveRecordedProgress()
-    }
-
-    /// Counts the number of flags currently placed on mines.
-    private func countFlaggedMines() -> Int {
-        var count = 0
-        for row in board.cells {
-            for cell in row {
-                if case .flagged = cell.state, cell.hasMine {
-                    count += 1
-                }
-            }
-        }
-        return count
-    }
-
-    /// Toggles the flag on the cell at the given position.
-    /// Flags can go down before the first reveal. They don't start the clock, which only
-    /// starts on a reveal.
-    func toggleFlag(row: Int, col: Int) {
-        guard status == .notStarted || status == .playing else { return }
-        guard row >= 0, row < Board.rows, col >= 0, col < Board.cols else { return }
-
-        let previousState = board.cells[row][col].state
-        board.toggleFlag(row: row, col: col)
-        let newState = board.cells[row][col].state
-
-        // Update flag count
-        if case .flagged = newState {
-            flagCount += 1
-            logStep(.flag)
-        } else if case .flagged = previousState {
-            if flagCount > 0 {
-                flagCount -= 1
-            } else {
-                // This should never happen in normal operation.
-                Telemetry.warn("Attempted to decrement flagCount below zero", area: "game_state")
-            }
-        }
-        saveRecordedProgress()
-    }
+    // MARK: - Past days
 
     /// Starts an unrecorded replay of an earlier day's board.
     ///
@@ -250,7 +211,7 @@ final class GameState {
     /// - Parameter seed: The daily seed to replay, in `YYYYMMDD` form.
     func startPractice(seed: Int64) {
         leaveCurrentGame()
-        startFresh(Board(dailySeed: seed), seed: seed, type: .practice)
+        startFresh(seed: seed, type: .practice)
     }
 
     /// Puts an earlier day's board in the panel, from launch day through yesterday.
@@ -265,7 +226,7 @@ final class GameState {
     ///   anything before launch.
     @discardableResult
     func playPastDay(seed: Int64) -> Bool {
-        guard DailyHistory.isPastPuzzleDay(seed, todaySeed: seedFromDate(Date())) else { return false }
+        guard DailyHistory.isPastPuzzleDay(seed, todaySeed: seedFromDate(Date()), launchSeed: game.launchSeed) else { return false }
 
         let isFinished = status == .won || status == .lost
         if dailySeed == seed {
@@ -276,28 +237,27 @@ final class GameState {
                 return true
             }
         }
-        // Results are recorded a moment after a game ends, so a game finished on this board
-        // is counted here too rather than left to the store.
+        // A game finished on this board counts whether or not its result was new to the store.
         let justFinishedThatDay = dailySeed == seed && isFinished && puzzleType != .practice && puzzleType != .random
 
         leaveCurrentGame()
 
-        if let carriedOver = GameSnapshot.carriedOverDaily(todaySeed: seedFromDate(Date())),
+        if let carriedOver = savedGames.carriedOverDaily(todaySeed: seedFromDate(Date())),
            carriedOver.dailySeed == seed {
             // The player started this day's daily on the day and hasn't finished it. That game
             // is the day's only attempt, so it comes back rather than a fresh past daily that
             // could be used to learn the board. Anything saved under the day's own key is a
             // second attempt that should never have existed, and goes.
             clearPastDailyProgress(seed: seed)
-            apply(GamePersistenceCoordinator.restoreGame(from: carriedOver))
-        } else if justFinishedThatDay || StatsStore.shared.hasDailyResult(forSeed: seed) {
+            start(at: .saved(carriedOver))
+        } else if justFinishedThatDay || StatsStore.of(game).hasDailyResult(forSeed: seed) {
             // Progress saved here is from before another Mac finished the day.
             clearPastDailyProgress(seed: seed)
-            startFresh(Board(dailySeed: seed), seed: seed, type: .practice)
-        } else if let saved = GamePersistenceCoordinator.restorePastDaily(seed: seed) {
-            apply(saved)
+            startFresh(seed: seed, type: .practice)
+        } else if let saved = savedGames.loadPastDaily(seed: seed) {
+            start(at: .saved(saved), as: .pastDaily)
         } else {
-            startFresh(Board(dailySeed: seed), seed: seed, type: .pastDaily)
+            startFresh(seed: seed, type: .pastDaily)
         }
         return true
     }
@@ -315,11 +275,11 @@ final class GameState {
         let parked = parkedRandomGame
         parkedRandomGame = nil
         let todaySeed = seedFromDate(Date())
-        if let parked, isContinuousPlayEnabled, isDailyPuzzleComplete(forSeed: todaySeed),
-           GameSnapshot.carriedOverDaily(todaySeed: todaySeed) == nil {
-            apply(GamePersistenceCoordinator.restoreGame(from: parked))
+        if let parked, isContinuousPlayEnabled, record.isComplete(forSeed: todaySeed),
+           savedGames.carriedOverDaily(todaySeed: todaySeed) == nil {
+            start(at: .saved(parked))
         } else {
-            apply(GamePersistenceCoordinator.restoreToday())
+            start(at: SavedGames(game).today())
         }
     }
 
@@ -344,7 +304,7 @@ final class GameState {
     /// yet finished, and a daily carried over from its own day.
     var pastDailySeedsInProgress: Set<Int64> {
         _ = pastDailyProgressRevision
-        var seeds = GameSnapshot.pastDailySeedsInProgress()
+        var seeds = savedGames.pastDailySeedsInProgress()
         if puzzleType == .pastDaily, status == .playing {
             seeds.insert(dailySeed)
         }
@@ -365,13 +325,15 @@ final class GameState {
             // A daily on the board is the saved game, so there's nothing else to look at.
             return dailySeed < currentDaySeed ? dailySeed : nil
         }
-        return GameSnapshot.carriedOverDaily(todaySeed: currentDaySeed)?.dailySeed
+        return savedGames.carriedOverDaily(todaySeed: currentDaySeed)?.dailySeed
     }
 
     private func clearPastDailyProgress(seed: Int64) {
-        GameSnapshot.clearPastDaily(seed: seed)
+        savedGames.clearPastDaily(seed: seed)
         pastDailyProgressRevision += 1
     }
+
+    // MARK: - Reset
 
     /// Resets the game to a fresh state.
     /// If continuous play is enabled and daily puzzle is complete, starts a random puzzle.
@@ -390,8 +352,8 @@ final class GameState {
 
         if puzzleType == .pastDaily {
             if status == .notStarted {
-                // Nothing has been revealed, so this only takes the flags off.
-                startFresh(Board(dailySeed: dailySeed), seed: dailySeed, type: .pastDaily)
+                // It isn't under way, so this only takes the player's marks off.
+                startFresh(seed: dailySeed, type: .pastDaily)
             } else {
                 // The day has its result. Playing its board again is a replay.
                 startPractice(seed: dailySeed)
@@ -399,15 +361,13 @@ final class GameState {
             return
         }
 
-        if isContinuousPlayEnabled && isDailyPuzzleComplete() {
-            let seed = Self.randomPuzzleSeed()
-            startFresh(Board(seed: seed), seed: seed, type: .random)
+        if isContinuousPlayEnabled && record.isTodayComplete {
+            startFresh(seed: Self.randomPuzzleSeed(), type: .random)
         } else {
-            let seed = seedFromDate(Date())
-            startFresh(Board(dailySeed: seed), seed: seed, type: .daily)
+            startFresh(seed: seedFromDate(Date()), type: .daily)
         }
         // A fresh board has nothing to restore, and random puzzles are never persisted.
-        GameSnapshot.clear()
+        savedGames.clear()
     }
 
     /// A seed for a random puzzle. Negative, so it can never be mistaken for a daily seed
@@ -416,21 +376,45 @@ final class GameState {
         -Int64.random(in: 1...Int64.max)
     }
 
+    // MARK: - Putting a board in place
+
     /// Puts a new, untouched board in place.
-    private func startFresh(_ board: Board, seed: Int64, type: PuzzleType) {
-        self.board = board
+    private func startFresh(seed: Int64, type: PuzzleType) {
         dailySeed = seed
         puzzleType = type
         status = .notStarted
         elapsedTime = 0
-        flagCount = 0
-        selectedRow = 0
-        selectedCol = 0
-        markedMinesAtWin = 0
-        clickCount = 0
-        chordCount = 0
-        largestOpening = 0
-        playLog = []
+        outcome = nil
+        deal(seed: seed, type: type)
+        select(row: startingCell.row, col: startingCell.col)
+    }
+
+    /// Puts a game in place: a saved one, a finished day's, or a new one. Nothing times it until
+    /// the panel opens.
+    /// - Parameter type: The kind of puzzle a saved game is, where that's not up to the snapshot.
+    func start(at point: StartingPoint, as type: PuzzleType? = nil) {
+        // Or a clock still running would go on to time the board that takes this one's place.
+        gameTimer.stop()
+        switch point {
+        case .fresh(let seed, let type):
+            startFresh(seed: seed, type: type)
+        case .saved(let snapshot):
+            dailySeed = snapshot.dailySeed
+            puzzleType = type ?? snapshot.puzzleType
+            status = snapshot.status
+            elapsedTime = snapshot.elapsedTime
+            outcome = nil
+            // Through `select`, which turns down a cell that isn't on the board.
+            select(row: 0, col: 0)
+            select(row: snapshot.selectedRow, col: snapshot.selectedCol)
+            restoreBoard(from: snapshot)
+        case .finished(let stats):
+            startFresh(seed: stats.seed, type: .daily)
+            status = stats.won ? .won : .lost
+            elapsedTime = stats.elapsedTime
+            finishBoard(from: stats)
+        }
+        isPaused = status == .playing
     }
 
     // MARK: - Persistence
@@ -463,60 +447,14 @@ final class GameState {
     /// up when the panel closed, a crash or a force quit would roll the game back to an older
     /// position with an older clock, or for a daily that had just begun, to a fresh board.
     /// A snapshot is one small JSON value, so this is cheap.
-    private func saveRecordedProgress() {
+    func saveProgress() {
         guard status == .playing, puzzleType == .daily || puzzleType == .pastDaily else { return }
         // The clock only updates `elapsedTime` once a second, so take it exactly.
         captureElapsedTime()
         save()
     }
 
-    private func logStep(_ step: PlayStep) {
-        guard playLog.count < PlayStep.maximumRecorded else { return }
-        playLog.append(step)
-    }
-
-    private func makeSnapshot() -> GameSnapshot {
-        GameSnapshot(
-            board: board,
-            status: status,
-            elapsedTime: elapsedTime,
-            flagCount: flagCount,
-            selectedRow: selectedRow,
-            selectedCol: selectedCol,
-            dailySeed: dailySeed,
-            puzzleType: puzzleType,
-            markedMinesAtWin: markedMinesAtWin,
-            clickCount: clickCount,
-            chordCount: chordCount,
-            largestOpening: largestOpening,
-            playLog: playLog
-        )
-    }
-
-    /// Takes on another state's game, whole, so a field added later can't be left behind.
-    private func apply(_ other: GameState) {
-        board = other.board
-        dailySeed = other.dailySeed
-        puzzleType = other.puzzleType
-        status = other.status
-        elapsedTime = other.elapsedTime
-        flagCount = other.flagCount
-        selectedRow = other.selectedRow
-        selectedCol = other.selectedCol
-        markedMinesAtWin = other.markedMinesAtWin
-        clickCount = other.clickCount
-        chordCount = other.chordCount
-        largestOpening = other.largestOpening
-        playLog = other.playLog
-        isPaused = other.isPaused
-    }
-
-    /// Creates a GameState by restoring from a saved snapshot or stats if available,
-    /// otherwise creates a fresh game with today's daily board.
-    /// Delegates to GamePersistenceCoordinator for centralized persistence logic.
-    static func restored() -> GameState {
-        GamePersistenceCoordinator.restore()
-    }
+    // MARK: - Clock and day
 
     /// Pauses the timer (e.g., when popover closes).
     func pauseTimer() {
@@ -552,11 +490,19 @@ final class GameState {
     /// Its result can't change anything: the first result for a day stands, and it isn't
     /// submitted to the leaderboard a second time.
     func adoptSyncedCompletion() {
+        // The result can arrive before this Mac has noticed the day it's for.
+        dayMayHaveChanged()
         let todaySeed = seedFromDate(Date())
-        guard puzzleType == .daily, dailySeed == todaySeed, status == .notStarted,
-              isDailyPuzzleComplete(forSeed: todaySeed) else { return }
+        guard puzzleType == .daily, dailySeed == todaySeed, status != .playing,
+              record.isComplete(forSeed: todaySeed) else { return }
 
-        apply(GamePersistenceCoordinator.restoreToday())
+        // A game finished here gives way too, if the other Mac finished first. Left on the
+        // board, it would be saved again and come back after a relaunch.
+        if status != .notStarted, let agreed = record.stats(forSeed: todaySeed),
+           agreed.won == (status == .won), agreed.elapsedTime == elapsedTime {
+            return
+        }
+        start(at: SavedGames(game).today())
     }
 
     /// Checks if we should roll over to today's puzzle and performs the rollover if needed.
@@ -579,7 +525,7 @@ final class GameState {
         case .practice, .pastDaily:
             return
         case .random:
-            guard !isDailyPuzzleComplete(forSeed: todaySeed) else { return }
+            guard !record.isComplete(forSeed: todaySeed) else { return }
         case .daily:
             guard dailySeed != todaySeed else { return }
         }
@@ -598,14 +544,20 @@ final class GameState {
     private func rolloverToNewDay(seed: Int64) {
         stopTimer()
         announcer.cancelPendingAnnouncement()
-        if let carriedOver = GameSnapshot.carriedOverDaily(todaySeed: seed) {
-            apply(GamePersistenceCoordinator.restoreGame(from: carriedOver))
+        if let carriedOver = savedGames.carriedOverDaily(todaySeed: seed) {
+            start(at: .saved(carriedOver))
             return
         }
-        startFresh(Board(dailySeed: seed), seed: seed, type: .daily)
-        GameSnapshot.clear()
+        if record.isComplete(forSeed: seed) {
+            // Another Mac has already finished it. Dealing it here would be a second go at a
+            // day that has its result.
+            start(at: SavedGames(game).today())
+            return
+        }
+        startFresh(seed: seed, type: .daily)
+        savedGames.clear()
         // Clear daily namespace too since we're starting a new day
-        GameSnapshot.withStorageKey(GameSnapshot.dailyNamespace) { GameSnapshot.clear() }
+        savedGames.withStorageKey(savedGames.dailyNamespace) { savedGames.clear() }
     }
 
     /// Checks if continuous play was disabled while on a random puzzle.
@@ -621,11 +573,13 @@ final class GameState {
         guard puzzleType == .random, !isContinuousPlayEnabled else { return }
 
         // If daily is complete, restore that state using the coordinator
-        guard isDailyPuzzleComplete() else { return }
+        guard record.isTodayComplete else { return }
 
         stopTimer()
-        apply(GamePersistenceCoordinator.restore())
+        start(at: SavedGames(game).atLaunch())
     }
+
+    // MARK: - Selection
 
     /// Moves the keyboard selection in the given direction.
     func moveSelection(_ direction: Direction) {
@@ -636,11 +590,11 @@ final class GameState {
         case .up:
             selectedRow = max(0, selectedRow - 1)
         case .down:
-            selectedRow = min(Board.rows - 1, selectedRow + 1)
+            selectedRow = min(boardSize.rows - 1, selectedRow + 1)
         case .left:
             selectedCol = max(0, selectedCol - 1)
         case .right:
-            selectedCol = min(Board.cols - 1, selectedCol + 1)
+            selectedCol = min(boardSize.cols - 1, selectedCol + 1)
         }
 
         if selectedRow != oldRow || selectedCol != oldCol {
@@ -651,53 +605,24 @@ final class GameState {
     /// Puts the selection on a cell the player pointed at or moved VoiceOver to, so the
     /// keyboard carries on from where they are.
     func select(row: Int, col: Int) {
-        guard row >= 0, row < Board.rows, col >= 0, col < Board.cols else { return }
+        guard row >= 0, row < boardSize.rows, col >= 0, col < boardSize.cols else { return }
         selectedRow = row
         selectedCol = col
     }
 
     /// Announces the currently selected cell for VoiceOver users.
     /// Debounced to prevent overlapping announcements during rapid navigation.
-    private func announceSelectedCell() {
-        let cell = board.cells[selectedRow][selectedCol]
-        announcer.announceSelectionChange(row: selectedRow, col: selectedCol, cell: cell, isGameLost: status == .lost)
+    func announceSelectedCell() {
+        announcer.announceWhenSettled(selectedCellDescription)
     }
 
-    /// Reveals the currently selected cell.
-    func revealSelected() {
-        reveal(row: selectedRow, col: selectedCol)
-    }
+    // MARK: - Finishing
 
-    /// Toggles the flag on the currently selected cell.
-    func toggleFlagSelected() {
-        toggleFlag(row: selectedRow, col: selectedCol)
-    }
-
-    /// Performs a chord reveal on the cell at the given position.
-    func chordReveal(row: Int, col: Int) {
-        guard status == .playing else { return }
-        guard row >= 0, row < Board.rows, col >= 0, col < Board.cols else { return }
-
-        switch board.chordReveal(row: row, col: col) {
-        case .mine:
-            chordCount += 1
-            logStep(.chord)
-            finishAsLost()
-        case .safe(let revealed):
-            if revealed > 0 {
-                chordCount += 1
-                largestOpening = max(largestOpening, revealed)
-                logStep(.chord)
-            }
-            finishIfWon()
-        }
-        saveRecordedProgress()
-    }
-
-    // MARK: - Private
-
-    private func startTimer() {
+    /// Starts the clock and the game, on the player's first move that counts.
+    func begin() {
+        guard status == .notStarted else { return }
         gameTimer.start(from: elapsedTime)
+        status = .playing
     }
 
     private func stopTimer() {
@@ -716,6 +641,9 @@ final class GameState {
     /// Records the result, and submits a daily time if this is the day's first result. If
     /// another Mac already finished today, this game doesn't count and has nothing to submit.
     /// A past daily is recorded apart from on-the-day results, and never submitted.
+    ///
+    /// Done at once, not on a later turn: the day is already marked as finished, so quitting
+    /// in between would lose the result for good, and the streak with it.
     private func recordGameResult(won: Bool) {
         let result = GameResult(
             won: won,
@@ -723,42 +651,41 @@ final class GameState {
             dailySeed: dailySeed,
             puzzleType: puzzleType
         )
-        Task { @MainActor in
-            guard StatsStore.shared.record(result), result.puzzleType.isRanked else { return }
-            Leaderboard.submitDailyTime(
-                elapsedTime: result.elapsedTime,
-                puzzleType: result.puzzleType,
-                won: result.won,
-                seed: result.dailySeed
-            )
+        // The app only ever plays on the main thread. Tests of the rules alone may not.
+        if Thread.isMainThread {
+            MainActor.assumeIsolated { recordInStore(result) }
+        } else {
+            Task { @MainActor in self.recordInStore(result) }
         }
     }
 
-    private func finishAsLost() {
-        status = .lost
-        board.revealAllMines()
-        handleGameComplete(won: false)
-    }
-
-    /// Ends the game as a win once every safe cell is open.
-    private func finishIfWon() {
-        guard checkWinCondition() else { return }
-        markedMinesAtWin = countFlaggedMines()
-        status = .won
-        board.flagAllMines()
-        flagCount = Board.mineCount
-        handleGameComplete(won: true)
-    }
-
-    private func checkWinCondition() -> Bool {
-        for row in board.cells {
-            for cell in row where !cell.hasMine {
-                guard case .revealed = cell.state else {
-                    return false
-                }
-            }
+    @MainActor
+    private func recordInStore(_ result: GameResult) {
+        let store = StatsStore.of(game)
+        let previousBest: TimeInterval? = switch result.puzzleType {
+        case .daily: store.dailyBestTime
+        case .random: store.bestTime
+        case .practice, .pastDaily: nil
         }
-        return true
+        guard store.record(result) else { return }
+
+        if result.won, let previousBest {
+            // In the seconds the clock shows, so it never claims to beat what looks the same.
+            outcome?.isNewBest = result.elapsedTime.wholeSeconds < previousBest.wholeSeconds
+        }
+        guard result.puzzleType.isRanked else { return }
+
+        // A daily carried over from its day counts on that day, which isn't today's streak.
+        if result.dailySeed == seedFromDate(Date()) {
+            outcome?.streak = store.currentStreak
+        }
+        Leaderboard.submitDailyTime(
+            game: game,
+            elapsedTime: result.elapsedTime,
+            puzzleType: result.puzzleType,
+            won: result.won,
+            seed: result.dailySeed
+        )
     }
 
     /// Handles game completion (win or loss).
@@ -767,9 +694,16 @@ final class GameState {
     /// For past dailies: records the day's past-daily result and drops its saved progress.
     /// Today's completion and daily stats are left alone.
     /// Replays record nothing.
-    private func handleGameComplete(won: Bool) {
+    ///
+    /// The board should be as it will be left, except that `outcome` is filled in here with how
+    /// the win compares with earlier ones.
+    func finish(_ outcome: GameOutcome) {
+        // Once only, or the result would be recorded again.
+        guard !status.isFinished else { return }
+        let won = outcome.won
+        status = won ? .won : .lost
+        self.outcome = outcome
         stopTimer()
-        finishedGameCount += 1
 
         if puzzleType == .pastDaily {
             clearPastDailyProgress(seed: dailySeed)
@@ -777,21 +711,22 @@ final class GameState {
 
         if puzzleType == .daily {
             // Only mark daily completion and record daily stats for daily puzzles
-            markCompleteAndRecordStats(forSeed: dailySeed, won: won, elapsedTime: elapsedTime, flagCount: flagCount)
+            record.complete(with: DailyStats(
+                seed: dailySeed, won: won, elapsedTime: elapsedTime, flagCount: markCount
+            ))
 
             // Save to daily namespace for restoration when continuous play is toggled off.
             // This is intentionally a separate save from save() below - the daily namespace
             // preserves the completed board state even when the user plays random puzzles,
             // allowing correct visual restoration when toggling continuous play off.
-            let snapshot = makeSnapshot()
-            GameSnapshot.withStorageKey(GameSnapshot.dailyNamespace) {
-                snapshot.save()
-            }
+            makeSnapshot().saveAsFinishedDaily()
         }
 
+        save()
         if puzzleType != .practice {
             recordGameResult(won: won)
         }
-        save()
+        // Last, so that whoever hears it finds everything about the game in place.
+        finishedGameCount += 1
     }
 }

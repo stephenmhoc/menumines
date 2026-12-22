@@ -83,7 +83,7 @@ struct GamePanelTests {
         }
         // A panel fading out is still key for a moment, but it's closed.
         for _ in 0..<20 where !(controller.panel.isKeyWindow && controller.isOpen) {
-            controller.open()
+            controller.open(withKeyboard: true)
             controller.panel.makeKey()
             try await settle()
         }
@@ -96,7 +96,8 @@ struct GamePanelTests {
 
     func openPanel(for state: GameState) async throws -> StatusItemController {
         let controller = StatusItemController(gameState: state)
-        controller.open()
+        // As the global shortcut opens it, with the selection showing.
+        controller.open(withKeyboard: true)
         try await settle()
         return controller
     }
