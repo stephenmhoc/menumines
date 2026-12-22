@@ -274,11 +274,45 @@ struct Board: Equatable, Codable {
             if cells[r][c].hasMine {
                 guard targetIndex < targetCells.count else { continue }
                 let target = targetCells[targetIndex]
-                cells[r][c] = Cell(state: .hidden, hasMine: false)
-                cells[target.0][target.1] = Cell(state: .hidden, hasMine: true)
+                // Only the mine moves. A flag put down before the first click stays where it is.
+                cells[r][c] = Cell(state: cells[r][c].state, hasMine: false)
+                cells[target.0][target.1] = Cell(state: cells[target.0][target.1].state, hasMine: true)
                 targetIndex += 1
             }
         }
+    }
+
+    /// Makes a random board fair to the first click: nothing next to it, and nothing on the
+    /// rest of the board that has to be guessed.
+    ///
+    /// About one board in five needs a guess however well it's played, so those are dealt
+    /// again. Never for a daily, whose board is the same for everyone and can't be touched.
+    /// - Parameter seed: Board seed, which the click and it alone decide the result from.
+    mutating func dealForOpening(row: Int, col: Int, seed: Int64) {
+        clearAreaForOpening(centerRow: row, centerCol: col, seed: seed)
+        guard !BoardSolver.isSolvable(coveredCopy, openingRow: row, col: col) else { return }
+
+        for attempt in 1...Self.maximumRedeals {
+            let newSeed = seed &+ Int64(attempt) &* 7_919
+            var candidate = Board(seed: newSeed)
+            candidate.clearAreaForOpening(centerRow: row, centerCol: col, seed: newSeed)
+            guard BoardSolver.isSolvable(candidate, openingRow: row, col: col) else { continue }
+
+            for r in 0..<Board.rows {
+                for c in 0..<Board.cols {
+                    cells[r][c] = Cell(state: cells[r][c].state, hasMine: candidate.cells[r][c].hasMine)
+                }
+            }
+            return
+        }
+        // Next to impossible, and then the board as first dealt is still a fair one to play.
+    }
+
+    private static let maximumRedeals = 40
+
+    /// The same mines with nothing opened or flagged.
+    private var coveredCopy: Board {
+        Board(cells: cells.map { row in row.map { Cell(state: .hidden, hasMine: $0.hasMine) } })
     }
 
     /// Returns the count of mines in adjacent cells (including diagonals).

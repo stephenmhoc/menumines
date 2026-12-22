@@ -8,7 +8,7 @@ import SwiftUI
 /// app: the player's own app stays frontmost while the keys come here.
 @MainActor
 final class StatusItemController: NSObject {
-    let gameState: GameState
+    let library: GameLibrary
     let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private var iconUpdater: StatusIconUpdater?
     let panel = GamePanel()
@@ -43,14 +43,15 @@ final class StatusItemController: NSObject {
     /// before its fade has finished.
     private(set) var isOpen = false
 
-    init(gameState: GameState) {
-        self.gameState = gameState
+    init(library: GameLibrary) {
+        self.library = library
         super.init()
 
         // Escape and ⌘W: a key closed it, so the next key goes to the player's app at once.
         panel.onCancel = { [weak self] in self?.close(returningFocus: true, immediately: true) }
         AppWindows.onWillShowWindow = { [weak self] in self?.close() }
         AppWindows.onShowGame = { [weak self] in self?.openFromWindow() }
+        AppWindows.onOpenGame = { [weak self] in self?.openForReopen() }
         AppWindows.isGameShowing = { [weak self] in self?.isOpen ?? false }
         configureButton()
     }
@@ -63,7 +64,7 @@ final class StatusItemController: NSObject {
         button.action = #selector(buttonPressed)
         button.sendAction(on: [.leftMouseDown, .rightMouseDown])
         button.imagePosition = .imageOnly
-        iconUpdater = StatusIconUpdater(gameState: gameState, button: button)
+        iconUpdater = StatusIconUpdater(library: library, button: button)
     }
 
     @objc private func buttonPressed() {
@@ -110,9 +111,9 @@ final class StatusItemController: NSObject {
         } else if NSApp.isActive {
             // One of our windows is in front, so the app stays active behind the panel and
             // closing it has to give focus back, as when the panel opens from Stats.
-            openFromWindow()
+            openFromWindow(withKeyboard: true)
         } else {
-            open()
+            open(withKeyboard: true)
         }
     }
 
@@ -139,9 +140,11 @@ final class StatusItemController: NSObject {
         return iconFrame.contains(location)
     }
 
-    func open() {
+    /// - Parameter withKeyboard: Whether a key opened it, so the board shows its selection.
+    func open(withKeyboard: Bool = false) {
         guard !isOpen else { return }
         isOpen = true
+        library.isShowing = true
         closeGeneration += 1
 
         if panel.isClosing {
@@ -153,14 +156,14 @@ final class StatusItemController: NSObject {
                 context.duration = 0
                 panel.animator().alphaValue = 1
             }
-            gameState.resumeTimer()
+            library.current.resumeTimer()
             show()
             return
         }
 
         // A new host each time is what gives the content its appear and disappear, which
         // start and stop the game clock.
-        let content = MenuContentView(gameState: gameState)
+        let content = MenuContentView(library: library, opensWithKeyboard: withKeyboard)
             .clipShape(RoundedRectangle(cornerRadius: PanelBackdropController.cornerRadius, style: .continuous))
         let host = NSHostingController(rootView: content)
         host.sizingOptions = [.preferredContentSize]
@@ -185,8 +188,8 @@ final class StatusItemController: NSObject {
     /// Showing that window activated the app, and it stays active behind the panel. That's
     /// what lets the panel take the keyboard straight from the window, but an agent app
     /// left active with nothing on screen swallows the keys, so `close` gives focus back.
-    func openFromWindow() {
-        open()
+    func openFromWindow(withKeyboard: Bool = false) {
+        open(withKeyboard: withKeyboard)
         wasOpenedFromWindow = true
     }
 
@@ -202,11 +205,12 @@ final class StatusItemController: NSObject {
     func close(returningFocus: Bool, immediately: Bool = false) {
         guard isOpen else { return }
         isOpen = false
+        library.isShowing = false
 
         stopWatchingForDismissal()
         // The content's disappear does this too, but not until the fade is over.
-        gameState.pauseTimer()
-        gameState.save()
+        library.current.pauseTimer()
+        library.current.save()
         setHighlighted(false)
         closedAt = ProcessInfo.processInfo.systemUptime
 

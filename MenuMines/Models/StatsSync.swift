@@ -42,13 +42,11 @@ struct DailyResultsCloud {
     let cloud: CloudKeyValueStoring
     let stats: StatsStore
 
-    static func monthKey(forSeed seed: Int64) -> String {
-        "\(monthKeyPrefix)\(seed / 100)"
-    }
-
-    static func pastMonthKey(forSeed seed: Int64) -> String {
-        "\(pastMonthKeyPrefix)\(seed / 100)"
-    }
+    private var monthPrefix: String { stats.game.storageKey(Self.monthKeyPrefix) }
+    private var pastMonthPrefix: String { stats.game.storageKey(Self.pastMonthKeyPrefix) }
+    private var resetKey: String { stats.game.storageKey(Self.resetKey) }
+    /// Only Minesweeper was around to write it.
+    private var legacyKeys: [String] { stats.game == .minesweeper ? [Self.legacyKey] : [] }
 
     /// Merges the cloud into this Mac, then publishes whatever the cloud is missing.
     /// - Returns: Whether anything on this Mac changed.
@@ -65,12 +63,12 @@ struct DailyResultsCloud {
     func pull() -> Bool {
         var changed = false
 
-        let resetAt = cloud.double(forKey: Self.resetKey)
+        let resetAt = cloud.double(forKey: resetKey)
         if resetAt > 0 {
             changed = stats.applyReset(at: Date(timeIntervalSinceReferenceDate: resetAt))
         }
 
-        let remote = (cloud.allKeys.filter { $0.hasPrefix(Self.monthKeyPrefix) } + [Self.legacyKey])
+        let remote = (cloud.allKeys.filter { $0.hasPrefix(monthPrefix) } + legacyKeys)
             .compactMap { cloud.data(forKey: $0) }
             .flatMap(decode)
 
@@ -78,7 +76,7 @@ struct DailyResultsCloud {
             changed = true
         }
 
-        let remotePast = cloud.allKeys.filter { $0.hasPrefix(Self.pastMonthKeyPrefix) }
+        let remotePast = cloud.allKeys.filter { $0.hasPrefix(pastMonthPrefix) }
             .compactMap { cloud.data(forKey: $0) }
             .flatMap(decode)
 
@@ -87,20 +85,20 @@ struct DailyResultsCloud {
 
     /// Erases the cloud's history, and leaves a marker telling other Macs to do the same.
     func publishReset(at date: Date) {
-        for key in cloud.allKeys where key.hasPrefix(Self.monthKeyPrefix) || key.hasPrefix(Self.pastMonthKeyPrefix) {
+        for key in cloud.allKeys where key.hasPrefix(monthPrefix) || key.hasPrefix(pastMonthPrefix) {
             cloud.removeObject(forKey: key)
         }
-        cloud.removeObject(forKey: Self.legacyKey)
-        cloud.set(date.timeIntervalSinceReferenceDate, forKey: Self.resetKey)
+        legacyKeys.forEach(cloud.removeObject)
+        cloud.set(date.timeIntervalSinceReferenceDate, forKey: resetKey)
         cloud.synchronize()
     }
 
     private func publish() {
         // Past dailies are published whole, including any for a day that has an on-the-day
         // result, so that every Mac writes the same value and none keeps rewriting another's.
-        let months = Dictionary(grouping: stats.dailyResults) { Self.monthKey(forSeed: $0.dailySeed) }
+        let months = Dictionary(grouping: stats.dailyResults) { "\(monthPrefix)\($0.dailySeed / 100)" }
             .merging(
-                Dictionary(grouping: stats.storedPastDailyResults) { Self.pastMonthKey(forSeed: $0.dailySeed) }
+                Dictionary(grouping: stats.storedPastDailyResults) { "\(pastMonthPrefix)\($0.dailySeed / 100)" }
             ) { onTheDay, _ in onTheDay }
         var didWrite = false
 
@@ -147,16 +145,16 @@ struct DailyResultsCloud {
 /// Apple restricts the store to App Store distribution regardless.
 @MainActor
 enum StatsSync {
-    /// Called when another Mac's results change something here.
-    static var onResultsChanged: (() -> Void)?
+    /// Called with the game when another Mac's results change something here.
+    static var onResultsChanged: ((GameKind) -> Void)?
 
     /// False on a Mac's first run until the cloud's history has had a chance to arrive.
     /// Publishing a month before that would replace it with whatever this Mac knows.
     private static var mayPublish = true
 
     #if ICLOUD_SYNC_ENABLED
-    private static var cloud: DailyResultsCloud? {
-        DailyResultsCloud(cloud: NSUbiquitousKeyValueStore.default, stats: .shared)
+    private static func cloud(for game: GameKind) -> DailyResultsCloud? {
+        DailyResultsCloud(cloud: NSUbiquitousKeyValueStore.default, stats: .of(game))
     }
     private static var observer: NSObjectProtocol?
     private static let historyReceivedKey = "iCloudHistoryReceived"
@@ -179,13 +177,13 @@ enum StatsSync {
 
         NSUbiquitousKeyValueStore.default.synchronize()
         mayPublish = UserDefaults.standard.bool(forKey: historyReceivedKey)
-        sync()
+        syncAll()
 
         if !mayPublish {
             Task {
                 try? await Task.sleep(for: firstRunWait)
                 allowPublishing()
-                sync()
+                syncAll()
             }
         }
     }
@@ -202,29 +200,34 @@ enum StatsSync {
         case NSUbiquitousKeyValueStoreAccountChange:
             // These results belong to the previous account, so read the new one without
             // copying them into it.
-            if cloud?.pull() == true {
-                onResultsChanged?()
+            for game in GameKind.allCases where cloud(for: game)?.pull() == true {
+                onResultsChanged?(game)
             }
         default:
             allowPublishing()
-            sync()
+            syncAll()
         }
     }
     #else
-    private static var cloud: DailyResultsCloud? { nil }
+    private static func cloud(for game: GameKind) -> DailyResultsCloud? { nil }
     static func start() {}
     #endif
 
-    /// Exchanges results with the cloud.
-    static func sync() {
+    static func syncAll() {
+        GameKind.allCases.forEach(sync)
+    }
+
+    /// Exchanges a game's results with the cloud.
+    static func sync(_ game: GameKind) {
+        let cloud = cloud(for: game)
         let changed = mayPublish ? cloud?.sync() : cloud?.pull()
         if changed == true {
-            onResultsChanged?()
+            onResultsChanged?(game)
         }
     }
 
-    /// Erases every Mac's history along with this one's.
-    static func publishReset(at date: Date) {
-        cloud?.publishReset(at: date)
+    /// Erases a game's history on every Mac along with this one's.
+    static func publishReset(of game: GameKind, at date: Date) {
+        cloud(for: game)?.publishReset(at: date)
     }
 }

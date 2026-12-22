@@ -35,18 +35,25 @@ struct GlobalShortcut: Codable, Equatable {
 
     /// Whether this is a shortcut the system or nearly every app already uses, such as ⌘Q,
     /// ⌘W, ⌘C or the game's own ⌘R. Taken globally, it would stop working in every app.
+    ///
+    /// Letters go by what the player's layout types, as menus do: on a French keyboard ⌘Q is
+    /// on the key a US one has A on. A layout that doesn't type Latin letters, such as a Russian
+    /// one, uses the US places for its shortcuts, so there it goes by the US key. Keys that
+    /// type nothing, and the screenshot digits, which the system matches by position, go by
+    /// their code.
     var isStandardShortcut: Bool {
-        let flags = modifierFlags
         let code = Int(keyCode)
-        switch flags {
+        let key = key.allSatisfy(\.isASCII) ? key : Self.usKeyNames[code] ?? key
+        switch modifierFlags {
         case .command:
-            return Self.commandEquivalents.contains(code)
+            return Self.commandKeys.contains(key) || [kVK_Tab, kVK_Space].contains(code)
         case [.command, .shift]:
-            return Self.shiftCommandEquivalents.contains(code)
+            return ["Z", "G", "S", "Q", "/"].contains(key)
+                || [kVK_ANSI_3, kVK_ANSI_4, kVK_ANSI_5, kVK_Tab].contains(code)
         case [.command, .option]:
-            return [kVK_ANSI_H, kVK_ANSI_M, kVK_ANSI_W, kVK_Escape, kVK_Space].contains(code)
+            return ["H", "M", "W"].contains(key) || [kVK_Escape, kVK_Space].contains(code)
         case [.command, .control]:
-            return [kVK_ANSI_Q, kVK_ANSI_F, kVK_Space].contains(code)
+            return ["Q", "F"].contains(key) || code == kVK_Space
         case .control:
             // Switching input sources.
             return code == kVK_Space
@@ -55,19 +62,18 @@ struct GlobalShortcut: Codable, Equatable {
         }
     }
 
-    /// Command and a key: editing, windows, files, the app menu, the game's reset, Spotlight
-    /// and switching apps and windows.
-    private static let commandEquivalents: Set<Int> = [
-        kVK_ANSI_A, kVK_ANSI_C, kVK_ANSI_F, kVK_ANSI_G, kVK_ANSI_H, kVK_ANSI_M, kVK_ANSI_N,
-        kVK_ANSI_O, kVK_ANSI_P, kVK_ANSI_Q, kVK_ANSI_R, kVK_ANSI_S, kVK_ANSI_T, kVK_ANSI_V,
-        kVK_ANSI_W, kVK_ANSI_X, kVK_ANSI_Z, kVK_ANSI_Comma, kVK_ANSI_Grave, kVK_Tab, kVK_Space
+    /// Command and a key: editing, windows, files, the app menu, the game's reset and
+    /// switching windows.
+    private static let commandKeys: Set<String> = [
+        "A", "C", "F", "G", "H", "M", "N", "O", "P", "Q", "R", "S", "T", "V", "W", "X", "Z", ",", "`"
     ]
 
-    /// Shift-Command and a key: redo, find previous, save as, log out, help and the
-    /// screenshot shortcuts.
-    private static let shiftCommandEquivalents: Set<Int> = [
-        kVK_ANSI_Z, kVK_ANSI_G, kVK_ANSI_S, kVK_ANSI_Q, kVK_ANSI_Slash,
-        kVK_ANSI_3, kVK_ANSI_4, kVK_ANSI_5, kVK_Tab
+    /// The keys the lists above name, by where they are on a US keyboard.
+    private static let usKeyNames: [Int: String] = [
+        kVK_ANSI_A: "A", kVK_ANSI_C: "C", kVK_ANSI_F: "F", kVK_ANSI_G: "G", kVK_ANSI_H: "H",
+        kVK_ANSI_M: "M", kVK_ANSI_N: "N", kVK_ANSI_O: "O", kVK_ANSI_P: "P", kVK_ANSI_Q: "Q",
+        kVK_ANSI_R: "R", kVK_ANSI_S: "S", kVK_ANSI_T: "T", kVK_ANSI_V: "V", kVK_ANSI_W: "W",
+        kVK_ANSI_X: "X", kVK_ANSI_Z: "Z", kVK_ANSI_Comma: ",", kVK_ANSI_Grave: "`", kVK_ANSI_Slash: "/"
     ]
 
     /// Written the way menus write shortcuts, such as ⌃⌥M.

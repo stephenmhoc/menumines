@@ -61,11 +61,11 @@ extension StatusItemController {
     }
 
     @objc private func showStats() {
-        AppWindows.showStats(gameState: gameState)
+        AppWindows.showStats(library: library)
     }
 
     @objc private func showDailyHistory() {
-        AppWindows.showDailyHistory(gameState: gameState)
+        AppWindows.showDailyHistory(library: library)
     }
 
     @objc private func showSettings() {

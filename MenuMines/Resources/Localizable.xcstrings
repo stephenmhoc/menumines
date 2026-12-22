@@ -7,7 +7,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A new Minesweeper puzzle in your menu bar every day."
+            "value" : "New Minesweeper and Beacons puzzles in your menu bar every day."
           }
         }
       }
@@ -45,6 +45,17 @@
         }
       }
     },
+    "announcement_lose_detail %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Game over. You hit a mine. %@."
+          }
+        }
+      }
+    },
     "announcement_selection_changed %lld %lld %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -74,6 +85,259 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "You won in %@."
+          }
+        }
+      }
+    },
+    "announcement_win_detail %@ %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You won in %1$@. %2$@."
+          }
+        }
+      }
+    },
+    "beacons_action_clear" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear Mark"
+          }
+        }
+      }
+    },
+    "beacons_action_rule_out" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rule Out"
+          }
+        }
+      }
+    },
+    "beacons_announcement_solution_shown" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Game over. The solution is showing."
+          }
+        }
+      }
+    },
+    "beacons_cell_label %lld %lld %lld %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Row %1$lld, Column %2$lld, region %3$lld, %4$@"
+          }
+        }
+      }
+    },
+    "beacons_count_accessibility %lld %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld of %2$lld beacons placed"
+          }
+        }
+      }
+    },
+    "beacons_hint_clear" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clears the mark. Marking mode is on."
+          }
+        }
+      }
+    },
+    "beacons_hint_place" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Places a beacon."
+          }
+        }
+      }
+    },
+    "beacons_hint_remove" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Removes the beacon."
+          }
+        }
+      }
+    },
+    "beacons_hint_rule_out" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rules this cell out. Marking mode is on."
+          }
+        }
+      }
+    },
+    "beacons_rules" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Place one beacon in each row, column and colored region. Beacons can’t touch each other, not even at a corner. Every puzzle can be worked out without guessing.\n\nSmall crosses mark the cells your beacons rule out. A warning badge marks beacons that break a rule."
+          }
+        }
+      }
+    },
+    "beacons_rules_title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How to Play Beacons"
+          }
+        }
+      }
+    },
+    "beacons_share_header %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MenuMines Beacons · %@"
+          }
+        }
+      }
+    },
+    "beacons_share_header_past_daily %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MenuMines Beacons · %@ (played later)"
+          }
+        }
+      }
+    },
+    "beacons_share_header_random" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MenuMines Beacons · Random puzzle"
+          }
+        }
+      }
+    },
+    "beacons_share_header_replay %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MenuMines Beacons replay · %@"
+          }
+        }
+      }
+    },
+    "beacons_share_shown %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Looked at the solution after %@"
+          }
+        }
+      }
+    },
+    "beacons_share_solved %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solved in %@"
+          }
+        }
+      }
+    },
+    "beacons_state_beacon" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "beacon"
+          }
+        }
+      }
+    },
+    "beacons_state_clashing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "beacon, breaks a rule"
+          }
+        }
+      }
+    },
+    "beacons_state_covered" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ruled out by a beacon"
+          }
+        }
+      }
+    },
+    "beacons_state_empty" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "empty"
+          }
+        }
+      }
+    },
+    "beacons_state_ruled_out" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "marked as ruled out"
           }
         }
       }
@@ -409,6 +673,17 @@
         }
       }
     },
+    "controls_copy" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy a finished game’s result"
+          }
+        }
+      }
+    },
     "controls_flag" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -475,6 +750,28 @@
         }
       }
     },
+    "controls_mark_mode" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marking mode"
+          }
+        }
+      }
+    },
+    "controls_mark_mode_description" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In marking mode, a click rules a cell out"
+          }
+        }
+      }
+    },
     "controls_mouse_chord" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -493,6 +790,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Click"
+          }
+        }
+      }
+    },
+    "controls_mouse_drag" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drag"
           }
         }
       }
@@ -519,6 +827,17 @@
         }
       }
     },
+    "controls_place_beacon" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Place or remove a beacon"
+          }
+        }
+      }
+    },
     "controls_reset" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -537,6 +856,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Reveal cell"
+          }
+        }
+      }
+    },
+    "controls_rule_out" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rule a cell out, or clear the mark"
+          }
+        }
+      }
+    },
+    "controls_rule_out_many" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rule out several cells, or clear them"
           }
         }
       }
@@ -563,6 +904,17 @@
         }
       }
     },
+    "controls_switch_game" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Switch games"
+          }
+        }
+      }
+    },
     "controls_title" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -570,6 +922,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Controls"
+          }
+        }
+      }
+    },
+    "controls_undo" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Undo"
           }
         }
       }
@@ -671,6 +1034,139 @@
         }
       }
     },
+    "game_beacons" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beacons"
+          }
+        }
+      }
+    },
+    "game_minesweeper" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Minesweeper"
+          }
+        }
+      }
+    },
+    "game_picker" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Game"
+          }
+        }
+      }
+    },
+    "intent_game_type" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Game"
+          }
+        }
+      }
+    },
+    "intent_open_description" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens the game under its menu bar icon."
+          }
+        }
+      }
+    },
+    "intent_open_game_parameter" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Game"
+          }
+        }
+      }
+    },
+    "intent_open_title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Game"
+          }
+        }
+      }
+    },
+    "intent_streak_description" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gets how many days in a row you’ve played the daily puzzle."
+          }
+        }
+      }
+    },
+    "intent_streak_dialog %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "You’ve played the daily puzzle %lld day in a row."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "You’ve played the daily puzzle %lld days in a row."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "intent_streak_game_parameter" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Game"
+          }
+        }
+      }
+    },
+    "intent_streak_title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Get Current Streak"
+          }
+        }
+      }
+    },
     "leaderboard_button" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -678,6 +1174,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Leaderboard"
+          }
+        }
+      }
+    },
+    "mark_mode_help" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Make clicks rule cells out instead of placing beacons"
           }
         }
       }
@@ -755,6 +1262,73 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "MenuMines"
+          }
+        }
+      }
+    },
+    "outcome_new_best" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New best time"
+          }
+        }
+      }
+    },
+    "outcome_no_flags" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solved without a flag"
+          }
+        }
+      }
+    },
+    "outcome_safe_move" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There was still a safe move"
+          }
+        }
+      }
+    },
+    "outcome_streak %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld day in a row"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld days in a row"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "outcome_unlucky" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unlucky: no move was safe"
           }
         }
       }
@@ -941,7 +1515,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Clears your flags and starts this day's puzzle again."
+            "value" : "Clears your marks and starts this day's puzzle again."
           }
         }
       }
@@ -963,7 +1537,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Clears your flags and starts today's puzzle again."
+            "value" : "Clears your marks and starts today's puzzle again."
           }
         }
       }
@@ -1106,7 +1680,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Changes the colours of the board. The rest of the panel follows your Mac’s appearance."
+            "value" : "Changes the colors of the board. The rest of the panel follows your Mac’s appearance."
           }
         }
       }
@@ -1161,7 +1735,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Play random puzzles after the daily puzzle. Only the daily puzzle counts toward streaks."
+            "value" : "Play random puzzles after the daily puzzle. They never need a guess, and only the daily puzzle counts toward streaks."
           }
         }
       }
@@ -1846,6 +2420,61 @@
         }
       }
     },
+    "show_solution_confirm" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show Solution"
+          }
+        }
+      }
+    },
+    "show_solution_confirmation_message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This ends the game, and it counts as a loss."
+          }
+        }
+      }
+    },
+    "show_solution_confirmation_message_replay" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This ends the replay. Replays aren't recorded."
+          }
+        }
+      }
+    },
+    "show_solution_confirmation_title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show the Solution?"
+          }
+        }
+      }
+    },
+    "show_solution_menu_item" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show Solution…"
+          }
+        }
+      }
+    },
     "stats_avg_time" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2138,7 +2767,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "MenuMines launched this month"
+            "value" : "The first puzzles are from this month"
           }
         }
       }
@@ -2572,6 +3201,17 @@
         }
       }
     },
+    "stats_reset_confirmation_title_game %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reset %@ Statistics?"
+          }
+        }
+      }
+    },
     "stats_result_lost" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2832,6 +3472,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "on"
+          }
+        }
+      }
+    },
+    "undo_menu_item" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Undo"
           }
         }
       }

@@ -28,7 +28,6 @@ struct DailyHistoryTests {
     @Test("Launch day is the first day MenuMines was published, 31 January 2026")
     func testLaunchDay() {
         #expect(DailyHistory.launchSeed == 2026_01_31)
-        #expect(DailyHistory.launchMonthStart == dateFromSeed(2026_01_01))
     }
 
     @Test("Days from launch through yesterday can be played, and nothing else")

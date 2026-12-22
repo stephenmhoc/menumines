@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-MenuMines is a menu bar Minesweeper game for macOS. It features a 9x9 board with 12 mines, generating the same daily puzzle for all players using deterministic seeding.
+MenuMines is a menu bar puzzle app for macOS with two games: Minesweeper (9x9, 12 mines) and Beacons (one beacon in each row, column and region of a 9x9 grid, none touching). Each has a daily puzzle that's the same for all players through deterministic seeding, and a streak, statistics and history of its own. More games are meant to follow: see [Games](#games).
 
 ## Technology Stack
 
@@ -28,6 +28,7 @@ MenuMines/
 ├── SettingsTabController.swift # Settings' toolbar pages, window title and height per page
 ├── GamePanel.swift             # The non-activating panel and its material backdrop
 ├── StatusIcon.swift            # Template image for the menu bar icon, kept in step with the game
+├── MenuMinesIntents.swift      # App Intents: Open Game, Get Current Streak
 ├── GlobalHotKey.swift          # Optional global shortcut that opens the panel (Carbon hot key)
 ├── Constants.swift             # UserDefaults keys for settings
 ├── UpdateManager.swift         # Build channel detection; Sparkle, direct build only
@@ -35,24 +36,40 @@ MenuMines/
 ├── Info.plist, Info-Direct.plist
 ├── MenuMines.entitlements, MenuMines-Direct.entitlements, MenuMines-Dev.entitlements
 ├── PrivacyInfo.xcprivacy
-├── Models/
-│   ├── AccessibilityAnnouncer.swift # Debounced VoiceOver announcements, cell descriptions
-│   ├── Board.swift             # 9x9 grid, mine placement, reveal logic
-│   ├── Cell.swift              # Cell state enum
-│   ├── DailyBoard.swift        # UTC seed/date conversion, daily completion and per-day stats
+├── Models/                     # Shared by every game
+│   ├── AccessibilityAnnouncer.swift # Debounced VoiceOver announcements, Minesweeper cell descriptions
+│   ├── DailyBoard.swift        # UTC seed/date conversion
 │   ├── DailyHistory.swift      # Launch date, which past days can be played and how
-│   ├── DayWatcher.swift        # Rolls the game over at UTC midnight, wake and clock change
+│   ├── DailyRecord.swift       # Which of a game's days are finished on this Mac, and their stats
+│   ├── DayWatcher.swift        # Rolls the games over at UTC midnight, wake and clock change
+│   ├── GameKind.swift          # The games: storage prefix, launch day, leaderboard, session
+│   ├── GameLibrary.swift       # Every game's session, and which one the player is on
+│   ├── GameOutcome.swift       # What's worth saying when a game ends: new best, streak, unlucky
 │   ├── GameResult.swift        # Win/loss result with timing, and PuzzleType
-│   ├── GameState.swift         # @Observable game state
-│   ├── MenuBarIconState.swift  # Menu bar icon state machine
-│   ├── GamePersistence.swift   # Snapshots and restore rules
+│   ├── GameSession.swift       # @Observable base of every game: daily rules, clock, saving, reset lock
 │   ├── GameTimer.swift         # Monotonic game clock, MM:SS formatting
 │   ├── Leaderboard.swift       # Game Center, App Store build only
-│   ├── ShareTextGenerator.swift # Spoiler-free share text and play strip
-│   ├── StatsStore.swift        # Persistent stats storage
+│   ├── MenuBarIconState.swift  # Menu bar icon state machine
+│   ├── ResetAction.swift       # What the reset command does with a board, and its wording
+│   ├── SavedGames.swift        # Which saved game to come back to
+│   ├── SessionSnapshot.swift   # Where a game's saved games are kept
+│   ├── StatsStore.swift        # A game's results, one store per game (`StatsStore.of`)
 │   ├── StatsStore+PastDailies.swift # Past-daily results: metrics, recording, merging
 │   ├── StatsSync.swift         # iCloud key-value sync, App Store build only
-│   └── Telemetry.swift         # The only file that talks to Sentry
+│   ├── Telemetry.swift         # The only file that talks to Sentry
+│   ├── Minesweeper/
+│   │   ├── Board.swift         # 9x9 grid, mine placement, reveal logic
+│   │   ├── BoardSolver.swift   # Exact solver: was there a safe move, can a board be done without a guess
+│   │   ├── Cell.swift          # Cell state enum
+│   │   ├── GameSnapshot.swift  # A saved game
+│   │   ├── MinesweeperSession.swift # The board, the moves, sharing
+│   │   └── ShareTextGenerator.swift # Spoiler-free share text and play strip
+│   └── Beacons/
+│       ├── BeaconsPuzzle.swift # Regions and solution, and the generator. FROZEN
+│       ├── BeaconsSolver.swift # What the generator deals by. FROZEN
+│       ├── BeaconsBoard.swift  # The player's marks, clashes, solved or not
+│       ├── BeaconsSession.swift # Moves, drags, undo, Show Solution, sharing
+│       └── BeaconsSnapshot.swift # A saved game
 ├── Views/
 │   ├── AboutWindow.swift       # The standard About panel and its credits
 │   ├── CellView.swift          # One cell: state, accessibility, hover/press and motion
@@ -63,9 +80,11 @@ MenuMines/
 │   ├── ControlsPopoverView.swift # The footer's keyboard and mouse help
 │   ├── FooterView.swift        # Share, flag mode, controls help and the gear menu
 │   ├── FooterIconButtons.swift # The footer's hover-backed icon button and toggle styles
-│   ├── GameBoardView.swift     # 9x9 grid of cells
+│   ├── GameBoardView.swift     # Minesweeper's 9x9 grid of cells
+│   ├── BeaconsBoardView.swift  # Beacons' grid: regions, borders, marks, and the mouse, drags included
 │   ├── HeaderView.swift        # Timer, flag count, reset
-│   ├── MenuContentView.swift   # Game panel content and keyboard handling
+│   ├── OutcomeBanner.swift     # Says it over the board for a few seconds
+│   ├── MenuContentView.swift   # Game panel content for the current game: picker, keyboard handling, confirmations
 │   ├── SettingsView.swift      # Settings' pages (`SettingsPage`) and their forms
 │   ├── ShortcutRecorderView.swift # Records the global shortcut in Settings
 │   ├── StatsWindow.swift       # Statistics: summary, recent results, toolbar tabs
@@ -77,6 +96,13 @@ MenuMines/
 │   └── Localizable.xcstrings   # String Catalog, English the development language
 MenuMinesTests/                 # XCTest and Swift Testing suites, hosted by the Debug app
 ├── AuditRegressionTests.swift  # Daily lifecycle, timer, leaderboard, iCloud sync, sharing, puzzle day
+├── BeaconsPuzzleTests.swift    # The generator: sound, unbiased by number, and frozen; the board's rules
+├── BeaconsSessionTests.swift   # Beacons' moves, undo, results and restoring; GameLibrary
+├── GamePanelBeaconsTests.swift # The panel suite: switching games, Beacons by key and mouse
+├── GameStorageTests.swift      # Each game's keys are its own, and Minesweeper's never change
+├── MinesweeperShorthand.swift  # `GameState` and other single-game names older tests use
+├── BoardSolverTests.swift      # Solver soundness, no-guess random boards, daily boards frozen as shipped
+├── ReviewRegressionTests.swift # Bugs from the December 2026 review, and game outcomes
 ├── BoardTests.swift, DailyBoardTests.swift, DailyBoardFairnessTests.swift
 ├── DailyCompletionTests.swift, DailyRolloverTests.swift
 ├── DailyHistoryTests.swift     # Launch bound, and which days are playable, practice or unavailable
@@ -94,7 +120,7 @@ MenuMinesTests/                 # XCTest and Swift Testing suites, hosted by the
 ├── GameStateTestHelpers.swift
 ├── BoardThemeTests.swift, MenuBarIconStateTests.swift, SettingsTests.swift, SettingsViewLayoutTests.swift
 └── StatsStoreTests.swift
-scripts/                        # test.sh, set-version.sh, release-direct.sh, notarize.sh, make_app_icon.py
+scripts/                        # test.sh, set-version.sh, install-sentry-cli.sh, check-sparkle-key.swift, release-direct.sh, notarize.sh, make_app_icon.py
 Tools/app_store_connect_signing.rb # Signing assets for the App Store release workflow
 docs/APPSTORE_SETUP.md          # App Store Connect setup and screenshots
 ```
@@ -130,10 +156,10 @@ and 15 use from the same document, so there's no separate PNG icon set. Look at 
 ## Key Patterns
 
 ### Game Logic is Pure Swift
-All game logic (`Board`, `Cell`, `GameState`) has no UI dependencies. This enables comprehensive unit testing without SwiftUI test harnesses.
+All game logic (the sessions, `Board`, `BeaconsBoard`) has no UI dependencies. This enables comprehensive unit testing without SwiftUI test harnesses.
 
 ### Views are Stateless
-Views read from `@Observable GameState` and call methods on it. No view-local game state.
+Views read from an `@Observable` `GameSession` and call methods on it. No view-local game state.
 
 ### Daily Seed Formula
 ```swift
@@ -143,6 +169,43 @@ calendar.timeZone = TimeZone(identifier: "UTC")!
 let seed = Int64(year * 10000 + month * 100 + day)
 // Example: 2024-03-15 → 20240315
 ```
+
+### Games
+
+`GameLibrary` holds a `GameSession` per game and which one the player is on. The panel, the menu bar
+icon and new Statistics windows follow the current one; Statistics can be turned to another.
+`GameSession` has every rule in [State Management Rules](#state-management-rules), so a game gets
+them by subclassing: it supplies a board and moves (under "What a game supplies") and calls `begin()`
+on the first move that counts, `saveProgress()` after each one and `finish(_:)` when it ends.
+
+- **Storage is per game.** `GameKind.storageKey` puts a prefix (`beacons.`) on everything a game keeps,
+  in user defaults and iCloud. Minesweeper has none, because its data predates the others. Shared code
+  always says which game: `StatsStore.of(game)`, `DailyRecord(game)`, `SavedGames(game)`. There's no
+  default on purpose, and the tests' single-game names live in the test target only. Older versions
+  read the plain names as Minesweeper's, so another game must never write one.
+- **Switching** makes a new `GameView` (`.id(game)`). `GameLibrary.select` stops one clock and starts
+  the other, and starts none unless the panel is up (`isShowing`), so switching there and back in one
+  turn, or during the closing fade, can't leave a clock wrong. The picker over the board and ⌘1/⌘2 do
+  it. The picker and `usesKeyboard` live in `MenuContentView`, outside the `.id`, so they outlast the
+  switch, and so does the confirmation's state, because the picker is disabled while a question is up. With one game there's no picker.
+- **Generators are frozen once shipped**, solver included, and use nothing whose results or order the
+  system could change (no `shuffled()`, no sets). `BeaconsPuzzleTests` holds them to it.
+
+**Beacons:** a click places a beacon, a right-click or F rules a cell out, a drag rules out many (or
+clears them, begun on a ruled-out cell) as one step, and ⌘Z or the footer's button undoes. A click that slips a few
+points is still a click, and one let go off the board is called off. In both games a button still held as the panel
+closes, or as a question comes up, plays nothing after it (`GameView.play`). The rules pop up on the first visit only. Cells a beacon rules out get a small cross by themselves. A clash is shown (by the rules only, never by
+the solution) with a badge as well as by position, and regions have borders and numbers for VoiceOver as
+well as colors. Regions are numbered in reading order: numbered any other way, the color can give the
+beacon away. The generator turns or mirrors each puzzle at random, so no corner is favored, and allows at
+most two two-cell regions. Nothing loses it but Show Solution, always confirmed, which counts as a loss. It's also how
+an unfinishable daily is got out of the way, since one under way is carried over until it's done. The
+clock starts at the first mark, though the puzzle can be read before it, so there's no leaderboard.
+
+**Adding a game:** a `GameKind` case (stored name, `launchSeed` set to its release day in UTC, wording),
+a snapshot that conforms to `SessionSnapshot`, a `GameSession` subclass, a board view and its case in
+`GameView.board`, its counter in `HeaderView`, its rows in `ControlsPopoverView`, strings, and tests like
+Beacons'. Leave it out of `GameKind.released` until it's ready.
 
 ### Menu Bar Shell
 AppKit owns the shell and SwiftUI draws the content. `StatusItemController` runs the icon and the
@@ -203,19 +266,31 @@ game clock. The SwiftUI `Settings` scene is an empty placeholder, since an app m
   (`\.boardTheme`) and tiles and glyphs read it through `BoardPaletteReader`, which also gives the
   light, dark and Increase Contrast version. Classic is the system look: system number colours and
   red flag. Themes change only the board; the panel, header and footer keep the system's look, so
-  the header's flag stays system red. Every theme needs eight distinct number colours in every
+  the header's flag stays system red. Beacons takes `regions`, nine colours
+  (`RegionColors`, computed to be far apart, with contrast measured by `BoardThemeTests`), and inks for what's on them. Every theme needs eight distinct
+  number colours and nine region colours in every
   appearance (`BoardThemeTests`). Stored names are players' settings: never rename a case.
 - **Hit areas:** cells sit edge to edge (`CellMetrics.size` 29pt) and draw their gap inside, so no
   click lands between cells. `ClickableNSView` accepts the first mouse; left click reveals on
   release, right/Control-click flags on press, middle click chords. A covered cell draws sunken
   while held. Hover and press feedback only while the game is in play.
-- **Keyboard:** arrows, Space or Return, F. The selection ring shows once the player steers by
-  keyboard, including when Tab (Keyboard Navigation) brings focus back to the board.
+- **Keyboard:** arrows, Space or Return, F, ⌘C to copy a finished result. The selection ring shows
+  once the player steers by keyboard, including when Tab (Keyboard Navigation) brings focus back to
+  the board, and from the start when the global shortcut opened the panel. While it isn't showing,
+  the first Space, Return or F only shows it: opening a cell the player can't see is selected can
+  lose the day's only game. A day's board starts with its marked safe cell selected. Space and
+  Return do what a click would, flag mode included. Hovering hides the ring only if the pointer really
+  moved since the last key, since a board drawn under a resting pointer counts as hovering. A held key
+  is swallowed rather than beeping.
 - **Redraws:** only `GameClockText` in the header reads `elapsedTime`, and `CellView` is
   `Equatable`, so the clock's tick doesn't rebuild the board. Keep body reads of `elapsedTime` out
   of `MenuContentView`.
-- **Motion:** reveals are instant. Flags pop in over 0.12s, a lost game's mines spread from the one
-  that went off over about 0.2s, the reset confirmation fades in, confetti eases and is cleared when
+- **End of a game:** `GameSession.outcome` holds what's worth saying (`GameOutcome`): a new best time, no
+  flags used, the streak, or after a loss whether a safe move existed. `OutcomeBanner` shows it for a
+  few seconds without taking clicks, and VoiceOver hears it in the result's announcement. Never says
+  where anything was. The streak follows Show streaks, and is only for a daily finished on its day.
+- **Motion:** reveals are instant. Flags pop in over 0.12s, a lost game's mines and a won game's flags
+  spread from the cell that ended it over about 0.2s, the reset confirmation fades in, confetti eases and is cleared when
   a new board arrives. All of it is off under Reduce Motion (read from the environment).
 - **Footer:** icon buttons are 24pt with a hover backing; flag mode is a toggle. Share hands over the
   result's text (and drags it), Copy puts it on the clipboard and keeps its width when it says
@@ -252,7 +327,8 @@ game clock. The SwiftUI `Settings` scene is an empty placeholder, since an app m
   toolbar (`sceneBridgingOptions = [.toolbars]`, title hidden beside it). Summary and Recent are
   grouped forms of `LabeledContent`, with `ContentUnavailableView` when there's nothing yet; times
   are spoken through `TimeInterval.spokenDuration` and an empty figure as "no data". Reset
-  Statistics… and Leaderboard are push buttons, and the reset alert says it reaches every Mac
+  Statistics… and Leaderboard are push buttons, and the reset alert names its game, resets the one
+  it was asked about even if the window is turned to another, and says it reaches every Mac
   through iCloud in the App Store build. The content reports its height, and `AppWindows.fit`
   resizes the window to it with the top edge pinned, animated unless Reduce Motion is on. It
   works in the toolbar-free part of the content (`contentLayoutRect`), so it can be asked again.
@@ -316,7 +392,16 @@ Both `scripts/release-direct.sh` and `.github/workflows/release-direct.yml` foll
 3. Create a ZIP from the same staged `MenuMines.app` for Sparkle
 4. Sign the **ZIP** (not DMG) with Sparkle's `sign_update` tool
 5. Generate `appcast.xml` with inline release notes and ZIP enclosure
-6. Upload DMG + ZIP + appcast to GitHub release
+6. Sign the finished appcast and verify it. `SURequireSignedFeed` is on, so installed copies turn down
+   an unsigned one; never edit the file after signing
+7. Upload DMG + ZIP + appcast to GitHub release
+
+The feed URL must name the repository's current owner directly.
+
+The release jobs hold signing keys, so: no third-party actions, first-party ones pinned to a commit,
+`sentry-cli` pinned to a digest (`scripts/install-sentry-cli.sh`), key files private to the user and
+removed as soon as they've been used, and workflow inputs passed through `env`, never into a script.
+`scripts/check-sparkle-key.swift` stops a release whose signing key isn't the one the app checks for.
 
 ### Key Files
 
@@ -411,13 +496,18 @@ Use these tools to verify accessibility:
 - Mine count: 12
 - **Daily puzzles**: the board is fully determined by the seed and is never modified during
   play. Mines are placed avoiding a seed-derived opening cell. The board starts fully covered
-  and that cell is marked with a dot (`GameState.startHint`) until the first reveal, so every
+  and that cell is marked with a dot (`MinesweeperSession.startHint`) until the first reveal, so every
   player can start from the identical position. Opening a mine loses — nothing is relocated
   to protect the player. Flags can be placed before the first reveal; they don't start the clock.
 - **Past dailies and replays**: an earlier day's board, by the daily rules above. Nothing is
   relocated (`PuzzleType.usesDailyBoard`).
-- **Random puzzles**: first click is always safe; mines are relocated out of a 3x3 around the
-  click via `clearAreaForOpening`, so the board depends on where the player clicked.
+- **Random puzzles**: first click is always safe, and the board never needs a guess. On the first
+  click `Board.dealForOpening` moves mines out of the 3x3 around it (`clearAreaForOpening`) and deals
+  again until `BoardSolver` can finish the board, keeping any flags already placed. The board depends
+  on where the player clicked.
+- About one daily in five can't be finished without a guess. That's known and stays: dealing dailies
+  differently would give people on different versions different boards for the same day.
+  `BoardSolverTests.dailyBoardsAreFrozen` guards it.
 
 The split exists because relocating mines around the first click made two people playing the
 same daily play *different* boards. Do not
@@ -453,7 +543,8 @@ User stories are tracked in Linear under the MenuMines project.
 
 ## State Management Rules
 
-The app maintains consistent behavior across resume, pause, completion, and recovery scenarios.
+The app maintains consistent behavior across resume, pause, completion, and recovery scenarios. These
+rules are every game's (`GameSession`). Where a flag, mine or reveal is named, that's Minesweeper.
 
 ### Puzzle Types
 
@@ -471,7 +562,7 @@ the calendar without ever joining or repairing a streak. Do not move them into `
 
 - Past days run from `DailyHistory.launchSeed` (2026-01-31, the day v1.0.0 was published) through
   yesterday, UTC. Earlier days, today and future days can't be picked.
-- `GameState.playPastDay(seed:)` is the one way in. A day with no result starts or resumes a
+- `GameSession.playPastDay(seed:)` is the one way in. A day with no result starts or resumes a
   `.pastDaily`, and a day with a result of either kind is a `.practice` replay.
 - If a day has both an on-the-day result and a past-daily result (two Macs, before syncing), the
   on-the-day one is shown and counted. `pastDailyResults` leaves that day out, so no day counts twice.
@@ -500,12 +591,12 @@ player's one attempt at that day, so it's treated as that day's game in progress
   restores it whichever way continuous play is set (`restoreFreshGame` used to drop it with continuous
   play on), rollover never clears it, and Back to Today from a past day returns to it.
 - **It can't be reset.** Today's puzzle waits until it's finished.
-- **There's never a second attempt at its board.** `GameState.playPastDay` puts the carried-over game
+- **There's never a second attempt at its board.** `GameSession.playPastDay` puts the carried-over game
   back when its day is picked, instead of starting a `.pastDaily`, and clears any `gameSnapshot.past.<seed>`
   for that day. Daily History shows the day as `DailyHistory.Day.carriedOver` (in progress, "counts as
   played on the day"), ahead of any result synced from another Mac, because picking it always resumes
   this game. It's in `pastDailySeedsInProgress`.
-- `GameSnapshot.carriedOverDaily(todaySeed:)` and `GameState.carriedOverDailySeed` find it.
+- `SessionSnapshot.carriedOverDaily(todaySeed:)` and `GameSession.carriedOverDailySeed` find it.
 
 Why not convert it into a `.pastDaily`: midnight UTC falls in the afternoon or evening for much of the
 world, so games that span it are common, and they've always counted on their day. Converting only on
@@ -515,7 +606,12 @@ depending on the setting.
 ### Completion
 - **Completion = win or loss**: A daily puzzle is complete when the game status becomes `.won` or `.lost`
 - Both outcomes mark `dailyCompletionSeed` in UserDefaults
-- Both outcomes record stats (once per day, deduped by seed)
+- Both outcomes record stats (once per day, deduped by seed), before the game's end returns to the
+  caller: the day is already marked done, so quitting in between would lose the result. Only the iCloud
+  sync waits a turn (`StatsStore.syncSoon`), because it can come back and change the board
+- A day finished while the clock was set ahead leaves `dailyCompletionSeed` in the future. Until that
+  day comes, a day counts as complete if it has `dailyStats_<seed>`, and streaks ignore future days
+- A Mac that wakes on a day another Mac already finished shows it finished, never a fresh board
 
 ### Timer Behavior
 - **Starts**: On first `reveal()` call (not on flag)
@@ -531,19 +627,19 @@ depending on the setting.
 - Today's daily also can't be reset once started, because a reset would be a free retry at a ranked board
 - A daily carried over from an earlier day can't be reset either: dropping it would leave its day
   unplayed, free to start again as a recorded past daily on a board the player has seen
-- `canReset` returns false for any `.playing` daily, and otherwise checks `isDailyPuzzleComplete()` using UTC date
+- `canReset` returns false for any `.playing` daily, and otherwise checks `DailyRecord.isTodayComplete` using UTC date
 - A past daily can't be reset once its first cell is revealed, for the same reason. Before that a reset
   only clears flags, and once it's finished a reset replays the board as unrecorded practice
 - A replay (`.practice`) can always be reset
 - Enforced in: HeaderView emoji, FooterView menu, keyboard shortcut (⌘R)
-- The command is named for what it does (`GameState.resetAction`, which mirrors `reset()`): **New
+- The command is named for what it does (`GameSession.resetAction`, which mirrors `reset()`): **New
   Game** when it deals a random board or moves on to today's puzzle, **Restart** when the same board
   starts again. Its hint, the confirmation and the face's tooltip and VoiceOver label all follow it.
   ⌘R in every case: one key for the one command, whatever it's called on this board
 
 ### Persistence
 
-**Storage Keys:**
+**Storage Keys** (Minesweeper's; another game has the same ones after its prefix):
 - `gameSnapshot`: Active game state (cleared when starting random puzzles). A daily, today's or carried
   over, is saved here after every move (reveal, chord, flag) while it's under way, so a crash or force
   quit never rolls it back or hands out a fresh board
@@ -559,7 +655,8 @@ depending on the setting.
 - `statsResetAt`: When statistics were last erased. Covers both kinds of result
 
 **iCloud keys (App Store build):** `results.<yyyymm>` for on-the-day results, `past.<yyyymm>` for
-past dailies, `statsResetAt`, and the read-only legacy `dailyResults`. Both kinds merge the same
+past dailies, `statsResetAt`, and the read-only legacy `dailyResults`. Incoming results that couldn't be
+real (`GameResult.isPlausibleDailyResult`) are left out. Both kinds merge the same
 way: one result per day, the first finished.
 
 **IMPORTANT: The daily namespace (`gameSnapshot.daily`) is absolutely necessary.**
@@ -599,7 +696,7 @@ let seed = Int64(year * 10000 + month * 100 + day)
 Core game logic must be thoroughly tested since we use concrete types without protocols. Test the actual classes directly—no mocks needed.
 
 **Required coverage:**
-- Unit test all game logic (Board, GameState, DailyBoard functions)
+- Unit test all game logic (each game's board and session, `DailyRecord`, `SavedGames`)
 - Test win/lose conditions
 - Test reveal cascading behavior
 - Test first-click safety on random puzzles (mine relocation)

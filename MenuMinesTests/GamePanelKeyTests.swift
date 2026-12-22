@@ -74,6 +74,25 @@ extension GamePanelTests {
         }
     }
 
+    @Test("A key can't open a cell before the player has seen which one is selected")
+    func firstKeyOnlyShowsSelection() async throws {
+        let cleanup = setupCleanPersistenceState(continuousPlay: true)
+        defer { cleanup() }
+        let seed = seedFromDate(Date().addingTimeInterval(-86_400))
+        let state = GameState(board: Board(dailySeed: seed), dailySeed: seed, puzzleType: .practice)
+        let controller = StatusItemController(gameState: state)
+        // As a click on the icon opens it, with no selection showing.
+        controller.open()
+        try await settle()
+        defer { controller.close() }
+        try selectSafeCell(in: state)
+
+        try await press(Key.space, in: controller)
+        #expect(state.status == .notStarted)
+        try await press(Key.space, in: controller)
+        #expect(state.status == .playing)
+    }
+
     @Test("The board takes the keyboard back every time a reset confirmation is dismissed")
     func boardKeepsKeyboardAcrossConfirmations() async throws {
         let cleanup = setupCleanPersistenceState(continuousPlay: true)

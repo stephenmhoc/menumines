@@ -35,7 +35,7 @@ The App Store build enables Game Center with the `com.apple.developer.game-cente
 
 ## GitHub Secrets
 
-Add these repository secrets to `smeriwether/menumines`:
+Add these repository secrets to `stephenmhoc/menumines`:
 
 | Secret | Description |
 | --- | --- |

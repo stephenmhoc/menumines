@@ -12,6 +12,9 @@ enum AppWindows {
     /// Called before a window opens, so that the game panel can get out of its way.
     static var onWillShowWindow: (() -> Void)?
 
+    /// Opens the game panel from outside the app, as launching it again does.
+    static var onOpenGame: (() -> Void)?
+
     /// Opens the game panel. Set by `StatusItemController`, which owns it.
     static var onShowGame: (() -> Void)?
 
@@ -26,14 +29,17 @@ enum AppWindows {
     static let statsNavigation = StatsNavigation()
 
     /// Shows Stats.
-    /// - Parameter tab: The tab to turn to. With none, a window that's already open keeps
-    ///   its place and a new one starts on the summary.
-    static func showStats(gameState: GameState, tab: StatsTab? = nil) {
+    /// - Parameter tab: The tab to turn to, for the game the player is on. With none, a window
+    ///   that's already open keeps its place and a new one starts on that game's summary.
+    static func showStats(library: GameLibrary, tab: StatsTab? = nil) {
         let isOpen = controllers[statsWindowID]?.window?.isVisible == true
         if let tab {
             statsNavigation.tab = tab
         } else if !isOpen {
             statsNavigation.tab = .summary
+        }
+        if tab != nil || !isOpen {
+            statsNavigation.game = library.current.game
         }
 
         show(
@@ -41,13 +47,13 @@ enum AppWindows {
             title: String(localized: "stats_window_title"),
             remembersPosition: true,
             minimumContentSize: statsMinimumContentSize,
-            idealContentSize: { StatsWindow.idealContentSize(gameState: gameState, navigation: statsNavigation) },
+            idealContentSize: { StatsWindow.idealContentSize(library: library, navigation: statsNavigation) },
             hasToolbar: true,
             content: {
                 StatsWindow(
-                    gameState: gameState,
+                    library: library,
                     navigation: statsNavigation,
-                    onPlayDay: { seed in playPastDay(seed: seed, gameState: gameState) },
+                    onPlayDay: { game, seed in playPastDay(seed: seed, of: game, in: library) },
                     onContentHeightChange: { height in
                         // Not in the middle of SwiftUI's layout pass, which is where it's heard.
                         DispatchQueue.main.async {
@@ -65,8 +71,8 @@ enum AppWindows {
     static let statsMinimumContentSize = NSSize(width: StatsWindow.width, height: 280)
 
     /// Shows Stats turned to the Daily History calendar, where past days are picked.
-    static func showDailyHistory(gameState: GameState) {
-        showStats(gameState: gameState, tab: .history)
+    static func showDailyHistory(library: GameLibrary) {
+        showStats(library: library, tab: .history)
     }
 
     /// Takes the player straight to a past day's board: Stats comes down and the game panel
@@ -77,13 +83,14 @@ enum AppWindows {
     /// a resumed game would sit paused, and since only the first reveal starts the clock, the
     /// rest of it would be played for free. Starting a running clock again does nothing, and
     /// with the panel closed the clock is left for the panel to start when it opens.
-    static func playPastDay(seed: Int64, gameState: GameState) {
-        guard gameState.playPastDay(seed: seed) else { return }
+    static func playPastDay(seed: Int64, of game: GameKind, in library: GameLibrary) {
+        guard let session = library.session(for: game), session.playPastDay(seed: seed) else { return }
+        library.select(game)
 
         controllers[statsWindowID]?.window?.close()
         onShowGame?()
         if isGameShowing() {
-            gameState.resumeTimer()
+            session.resumeTimer()
         }
     }
 

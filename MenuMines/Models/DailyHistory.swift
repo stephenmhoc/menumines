@@ -6,7 +6,7 @@ import Foundation
 /// can be played once as a recorded past daily, and after that, like any day they played on
 /// time, only as an unrecorded replay.
 enum DailyHistory {
-    /// The first day MenuMines was publicly available, the same for everyone: v1.0.0 was
+    /// Minesweeper's first day: when MenuMines was publicly available, the same for everyone: v1.0.0 was
     /// published on 2026-01-31 (UTC). Earlier days have no puzzle to go back to.
     static let launchSeed: Int64 = 2026_01_31
 
@@ -67,7 +67,7 @@ enum DailyHistory {
     }
 
     /// Whether the seed is a day from launch through the day before `todaySeed`.
-    static func isPastPuzzleDay(_ seed: Int64, todaySeed: Int64) -> Bool {
+    static func isPastPuzzleDay(_ seed: Int64, todaySeed: Int64, launchSeed: Int64) -> Bool {
         seed >= launchSeed && seed < todaySeed && isDate(seed)
     }
 
@@ -79,6 +79,7 @@ enum DailyHistory {
     static func day(
         forSeed seed: Int64,
         todaySeed: Int64,
+        launchSeed: Int64,
         onTheDay: [Int64: GameResult],
         later: [Int64: GameResult],
         inProgress: Set<Int64>,
@@ -93,11 +94,6 @@ enum DailyHistory {
         if let result = onTheDay[seed] { return .playedOnTheDay(result) }
         if let result = later[seed] { return .playedLater(result) }
         return inProgress.contains(seed) ? .inProgress : .unplayed
-    }
-
-    /// The first day of the launch month, which is as far back as the calendar pages.
-    static var launchMonthStart: Date {
-        dateFromSeed(launchSeed / 100 * 100 + 1) ?? .distantPast
     }
 }
 

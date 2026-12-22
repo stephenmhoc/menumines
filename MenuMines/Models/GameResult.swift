@@ -67,6 +67,12 @@ struct GameResult: Codable, Equatable {
         self.puzzleType = puzzleType
     }
 
+    /// Whether this could be a real day's result. Checked on anything that arrives from iCloud,
+    /// where a damaged value would otherwise be merged and then sent on to every Mac.
+    var isPlausibleDailyResult: Bool {
+        DailyHistory.isDate(dailySeed) && elapsedTime.isFinite && elapsedTime >= 0
+    }
+
     /// Coding keys for backward-compatible decoding.
     private enum CodingKeys: String, CodingKey {
         case won, elapsedTime, dailySeed, completedAt, puzzleType

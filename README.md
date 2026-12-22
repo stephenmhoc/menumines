@@ -1,13 +1,13 @@
 # MenuMines
 
-A minimalist Minesweeper for your menu bar.
+Minesweeper and other small daily puzzles for your menu bar.
 
 ## What is MenuMines?
 
-MenuMines is a menu bar Minesweeper game for macOS that brings the classic puzzle to your fingertips:
+MenuMines puts two daily puzzles in the macOS menu bar, Minesweeper and Beacons, a logic puzzle:
 
 - **Always accessible** - Lives in your menu bar, one click away
-- **Daily puzzle** - Same board for everyone, every day
+- **Daily puzzles** - The same boards for everyone, every day, with a streak for each game
 - **No decisions** - Just open and play, no setup required
 - **Distraction-free** - No dock icon, no clutter
 
@@ -27,7 +27,7 @@ Download the latest release from the Releases page.
 Requires Xcode 26+ to build. The app runs on macOS 14+ (Sonoma).
 
 ```bash
-git clone https://github.com/smeriwether/menumines.git
+git clone https://github.com/stephenmhoc/menumines.git
 cd menumines
 xcodebuild build \
   -scheme MenuMines \
@@ -168,6 +168,10 @@ Add both keys to GitHub Secrets as described above.
 
 ## How to Play
 
+Switch games at the top of the panel, or with ⌘1 and ⌘2.
+
+### Minesweeper
+
 Clear the 9x9 board without hitting any of the 12 hidden mines.
 
 ### Controls
@@ -179,15 +183,27 @@ Clear the 9x9 board without hitting any of the 12 hidden mines.
 | Reveal around a fully flagged number | Click the number, or middle-click | Space or Return on the number |
 | Move selection | - | Arrow keys |
 
+### Beacons
+
+Place one beacon in each row, column and colored region of the 9x9 grid. Beacons can't touch, not even at a corner. Every puzzle has one solution and can be worked out without guessing. Nothing you do can lose the game, except asking for the solution (Show Solution in the gear menu).
+
+| Action | Mouse | Keyboard |
+|--------|-------|----------|
+| Place or remove a beacon | Click | Space or Return |
+| Rule a cell out, or clear the mark | Right-click or Control-click | F |
+| Rule out several cells | Drag | - |
+| Undo | - | ⌘Z |
+
 ### Keyboard Shortcuts
 
 | Shortcut | Action |
 |----------|--------|
 | ⌘R | New Game, or Restart on a board that starts over |
+| ⌘1, ⌘2 | Minesweeper, Beacons |
 | ⌘, | Settings |
 | ⌘Q | Quit |
 
-### Rules
+### Minesweeper Rules
 
 - Numbers show how many mines are in adjacent cells (including diagonals)
 - Flag cells you think contain mines
@@ -204,7 +220,7 @@ Every day, MenuMines generates a new puzzle using a deterministic seed based on 
 
 Continuous Play is enabled by default. After completing the daily puzzle, you can keep playing unlimited random puzzles. Only the daily puzzle counts toward streaks.
 
-Each daily board starts fully covered, with the same safe opening cell marked by a dot, so every player can begin from the identical position. Opening a mine on a daily loses. Random puzzles guarantee a safe first click instead.
+Each daily Minesweeper board starts fully covered, with the same safe opening cell marked by a dot, so every player can begin from the identical position. Opening a mine on a daily loses. Random puzzles guarantee a safe first click instead.
 
 ## Accessibility
 

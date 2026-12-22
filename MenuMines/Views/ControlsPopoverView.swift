@@ -2,8 +2,21 @@ import SwiftUI
 
 /// What the board answers to, from the keyboard and the mouse.
 struct ControlsPopoverView: View {
+    var game: GameKind = .minesweeper
+
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
+            if game == .beacons {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(String(localized: "beacons_rules_title"))
+                        .font(.headline)
+                        .accessibilityAddTraits(.isHeader)
+                    Text(String(localized: "beacons_rules"))
+                        .frame(width: 290, alignment: .leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+
             Text(String(localized: "controls_title"))
                 .font(.headline)
 
@@ -13,10 +26,20 @@ struct ControlsPopoverView: View {
                 keyRow(["↑", "↓", "←", "→"], action: String(localized: "controls_move"))
                 keyRow(
                     [String(localized: "controls_key_space"), String(localized: "controls_key_return")],
-                    action: String(localized: "controls_reveal")
+                    action: playAction
                 )
-                keyRow(["F"], action: String(localized: "controls_flag"))
+                keyRow(["F"], action: markAction)
+                if game == .beacons {
+                    keyRow(["⌘Z"], action: String(localized: "controls_undo"))
+                }
                 keyRow(["⌘R"], action: String(localized: "controls_reset"))
+                keyRow(["⌘C"], action: String(localized: "controls_copy"))
+                if GameKind.released.count > 1 {
+                    keyRow(
+                        GameKind.released.indices.map { "⌘\($0 + 1)" },
+                        action: String(localized: "controls_switch_game")
+                    )
+                }
                 keyRow(
                     [String(localized: "controls_key_escape"), "⌘W"],
                     action: String(localized: "controls_close")
@@ -24,19 +47,45 @@ struct ControlsPopoverView: View {
 
                 sectionHeader(String(localized: "controls_section_mouse"))
                     .padding(.top, 4)
-                mouseRow(String(localized: "controls_mouse_click"), action: String(localized: "controls_reveal"))
-                mouseRow(String(localized: "controls_mouse_secondary"), action: String(localized: "controls_flag"))
-                mouseRow(String(localized: "controls_mouse_chord"), action: String(localized: "controls_chord"))
+                mouseRow(String(localized: "controls_mouse_click"), action: playAction)
+                mouseRow(String(localized: "controls_mouse_secondary"), action: markAction)
+                switch game {
+                case .minesweeper:
+                    mouseRow(String(localized: "controls_mouse_chord"), action: String(localized: "controls_chord"))
+                case .beacons:
+                    mouseRow(String(localized: "controls_mouse_drag"), action: String(localized: "controls_rule_out_many"))
+                }
                 GridRow {
-                    Image(systemName: "flag")
-                        .accessibilityLabel(String(localized: "controls_flag_mode_description"))
-                    actionText(String(localized: "controls_flag_mode_description"))
+                    Image(systemName: game.markingModeSymbol(isOn: false))
+                        .accessibilityLabel(markingModeDescription)
+                    actionText(markingModeDescription)
                         .accessibilityHidden(true)
                 }
             }
         }
         .font(.callout)
         .padding()
+    }
+
+    private var playAction: String {
+        switch game {
+        case .minesweeper: String(localized: "controls_reveal")
+        case .beacons: String(localized: "controls_place_beacon")
+        }
+    }
+
+    private var markAction: String {
+        switch game {
+        case .minesweeper: String(localized: "controls_flag")
+        case .beacons: String(localized: "controls_rule_out")
+        }
+    }
+
+    private var markingModeDescription: String {
+        switch game {
+        case .minesweeper: String(localized: "controls_flag_mode_description")
+        case .beacons: String(localized: "controls_mark_mode_description")
+        }
     }
 
     private func sectionHeader(_ title: String) -> some View {
@@ -50,7 +99,9 @@ struct ControlsPopoverView: View {
     /// Wraps rather than widening the popover.
     private func actionText(_ text: String) -> some View {
         Text(text)
-            .frame(maxWidth: 180, alignment: .leading)
+            // The ideal width is what the popover is sized by. Without it a line that wraps is
+            // measured as one, and the popover comes out too short.
+            .frame(idealWidth: 180, maxWidth: 180, alignment: .leading)
             .fixedSize(horizontal: false, vertical: true)
     }
 

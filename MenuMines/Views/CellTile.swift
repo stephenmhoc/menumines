@@ -103,6 +103,18 @@ struct FlagGlyph: View {
     }
 }
 
+/// A beacon, as it appears on the board, in the header and in the controls help.
+struct BeaconGlyph: View {
+    var size: CGFloat = 15
+    var color = Color(nsColor: .systemOrange)
+
+    var body: some View {
+        Image(systemName: "light.beacon.max.fill")
+            .font(.system(size: size, weight: .semibold))
+            .foregroundStyle(color)
+    }
+}
+
 /// A mine: a round body with eight spikes and a glint. SF Symbols has nothing that reads as
 /// a mine at this size, and the emoji looked like a cartoon bomb pasted onto the board.
 struct MineGlyph: View {

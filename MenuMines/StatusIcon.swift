@@ -87,7 +87,9 @@ enum StatusIconImage {
 /// whether VoiceOver is listening, which is the only time the label needs the clock.
 @MainActor
 final class StatusIconUpdater {
-    private let gameState: GameState
+    private let library: GameLibrary
+    /// The icon follows the game the player is on.
+    private var session: GameSession { library.current }
     private weak var button: NSStatusBarButton?
     nonisolated(unsafe) private var defaultsObserver: NSObjectProtocol?
     private var voiceOverObservation: NSKeyValueObservation?
@@ -100,8 +102,8 @@ final class StatusIconUpdater {
         let updateDot: Bool
     }
 
-    init(gameState: GameState, button: NSStatusBarButton) {
-        self.gameState = gameState
+    init(library: GameLibrary, button: NSStatusBarButton) {
+        self.library = library
         self.button = button
 
         defaultsObserver = NotificationCenter.default.addObserver(
@@ -128,15 +130,19 @@ final class StatusIconUpdater {
     }
 
     private var state: MenuBarIconState {
-        guard UserDefaults.standard.object(forKey: Constants.SettingsKeys.showMenuBarIndicators) as? Bool ?? true else {
-            return .normal
-        }
-        return menuBarIconState(
-            gameStatus: gameState.status,
-            isPaused: gameState.isPaused,
-            isDailyComplete: isDailyPuzzleComplete(forSeed: gameState.currentDaySeed),
-            puzzleType: gameState.puzzleType
+        // Worked out even while indicators are off. Reading the game is what keeps `update`
+        // observing it, and it would otherwise never hear of the game again once they're on.
+        let state = menuBarIconState(
+            gameStatus: session.status,
+            isPaused: session.isPaused,
+            isDailyComplete: session.record.isComplete(forSeed: session.currentDaySeed),
+            puzzleType: session.puzzleType,
+            isCurrentDay: session.dailySeed == session.currentDaySeed
         )
+        let showsIndicators = UserDefaults.standard.object(
+            forKey: Constants.SettingsKeys.showMenuBarIndicators
+        ) as? Bool ?? true
+        return showsIndicators ? state : .normal
     }
 
     private var showsResult: Bool {
@@ -176,7 +182,7 @@ final class StatusIconUpdater {
     /// The elapsed time is only read while VoiceOver is running. Reading it otherwise would
     /// redraw the status item every second for a label nothing is listening to.
     private var announcedElapsedTime: TimeInterval {
-        isVoiceOverRunning ? gameState.elapsedTime : 0
+        isVoiceOverRunning ? session.elapsedTime : 0
     }
 
     private func accessibilityLabel(for state: MenuBarIconState) -> String {
@@ -192,7 +198,7 @@ final class StatusIconUpdater {
             let time = announcedElapsedTime.spokenDuration
             return String(localized: "menu_bar_accessibility_paused \(time)")
         case .complete:
-            let streak = StatsStore.shared.currentStreak
+            let streak = StatsStore.of(session.game).currentStreak
             return String(localized: "menu_bar_accessibility_complete \(streak)")
         case .lost:
             return String(localized: "menu_bar_accessibility_lost")

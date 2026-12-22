@@ -17,7 +17,7 @@ struct GameBoardView: View {
     var onAccessibilityFocus: (Int, Int) -> Void = { _, _ in }
 
     var body: some View {
-        let exploded = explodedCell
+        let end = endingCell
         VStack(spacing: 0) {
             ForEach(0..<Board.rows, id: \.self) { row in
                 HStack(spacing: 0) {
@@ -31,7 +31,7 @@ struct GameBoardView: View {
                             isChordReady: isChordReady(row: row, col: col),
                             isStartHint: startHint?.row == row && startHint?.col == col,
                             isFlagMode: isFlagMode,
-                            mineRevealDelay: mineRevealDelay(row: row, col: col, from: exploded),
+                            endRevealDelay: endRevealDelay(row: row, col: col, from: end),
                             onReveal: {
                                 if shouldApplyFlagMode(row: row, col: col) {
                                     onFlag(row, col)
@@ -63,8 +63,9 @@ struct GameBoardView: View {
     /// The board is square.
     static let height = width
 
-    /// The mine that went off, once the game is lost.
-    private var explodedCell: (row: Int, col: Int)? {
+    /// The cell that ended the game: the mine that went off, or the last one opened to win.
+    private var endingCell: (row: Int, col: Int)? {
+        if gameStatus == .won { return (selectedRow, selectedCol) }
         guard gameStatus == .lost else { return nil }
         for row in 0..<Board.rows {
             for col in 0..<Board.cols where board.cells[row][col].isExploded {
@@ -74,10 +75,11 @@ struct GameBoardView: View {
         return nil
     }
 
-    /// Spreads a lost game's mines over about 200ms, nearest the one that went off first.
-    private func mineRevealDelay(row: Int, col: Int, from exploded: (row: Int, col: Int)?) -> Double {
-        guard let exploded, board.cells[row][col].hasMine else { return 0 }
-        let distance = max(abs(row - exploded.row), abs(col - exploded.col))
+    /// Spreads the finished board's mines, or the flags a win puts on them, over about 200ms,
+    /// nearest the cell that ended it first.
+    private func endRevealDelay(row: Int, col: Int, from end: (row: Int, col: Int)?) -> Double {
+        guard let end, board.cells[row][col].hasMine else { return 0 }
+        let distance = max(abs(row - end.row), abs(col - end.col))
         let farthest = max(Board.rows, Board.cols) - 1
         return 0.2 * Double(distance) / Double(farthest)
     }

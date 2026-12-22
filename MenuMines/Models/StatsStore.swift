@@ -4,9 +4,13 @@ import Foundation
 /// Stores raw game results and computes derived metrics at runtime.
 @Observable
 final class StatsStore {
-    private static let resultsKey = "gameResults"
-    private static let resetAtKey = "statsResetAt"
-    private static let pastDailyResultsKey = "pastDailyResults"
+    /// The game these are the results of. Each has a store of its own, so that streaks and
+    /// totals never mix.
+    let game: GameKind
+
+    private var resultsKey: String { game.storageKey("gameResults") }
+    private var resetAtKey: String { game.storageKey("statsResetAt") }
+    private var pastDailyResultsKey: String { game.storageKey("pastDailyResults") }
 
     /// All recorded game results, sorted by completion date (newest first).
     /// Daily results here are from the day itself. Past dailies are never in this list.
@@ -22,10 +26,16 @@ final class StatsStore {
     /// When statistics were last erased. Results from before this never come back.
     private(set) var resetAt: Date?
 
-    /// Shared singleton instance.
-    static let shared = StatsStore()
+    private static let stores = Dictionary(uniqueKeysWithValues: GameKind.allCases.map { ($0, StatsStore(game: $0)) })
 
-    private init() {
+    /// A game's results.
+    static func of(_ game: GameKind) -> StatsStore {
+        // Every game is in the dictionary, so there's always one.
+        stores[game] ?? StatsStore(game: game)
+    }
+
+    private init(game: GameKind) {
+        self.game = game
         loadResults()
     }
 
@@ -102,11 +112,11 @@ final class StatsStore {
 
     /// Daily completion rate over the local tracking span, as a percentage.
     func dailyCompletionRate(asOf date: Date) -> Int? {
-        let dates = completionDates
-        guard let first = dates.first else { return nil }
-
         let calendar = Calendar.utc
         let today = calendar.startOfDay(for: date)
+        let dates = completionDates.filter { $0 <= today }
+        guard let first = dates.first else { return nil }
+
         let firstDay = calendar.startOfDay(for: first)
         guard let dayCount = calendar.dateComponents([.day], from: firstDay, to: today).day else {
             return nil
@@ -125,11 +135,13 @@ final class StatsStore {
 
     /// Current consecutive-day streak based on completed daily seeds.
     func currentStreak(asOf date: Date) -> Int {
-        let dates = completionDates
-        guard let latest = dates.last else { return 0 }
-
         let calendar = Calendar.utc
         let today = calendar.startOfDay(for: date)
+        // A puzzle finished while the clock was set ahead isn't part of a streak yet, and
+        // mustn't hide the one that's there.
+        let dates = completionDates.filter { $0 <= today }
+        guard let latest = dates.last else { return 0 }
+
         let yesterday = calendar.date(byAdding: .day, value: -1, to: today)
         guard calendar.isDate(latest, inSameDayAs: today)
             || (yesterday.map { calendar.isDate(latest, inSameDayAs: $0) } ?? false) else {
@@ -204,9 +216,17 @@ final class StatsStore {
         // Publish immediately rather than at next launch, so finishing on one Mac is visible
         // on another before the streak has a chance to look broken.
         if result.puzzleType == .daily {
-            StatsSync.sync()
+            syncSoon()
         }
         return true
+    }
+
+    /// Exchanges results on the next turn. What comes back can change the game on the board,
+    /// which mustn't happen while that game is still being finished. The result itself is
+    /// already saved, so quitting before then loses nothing: the next launch sends it.
+    @MainActor
+    func syncSoon() {
+        Task { @MainActor in StatsSync.sync(game) }
     }
 
     /// Clears all statistics, on every Mac.
@@ -216,10 +236,10 @@ final class StatsStore {
         results = []
         storedPastDailyResults = []
         resetAt = date
-        UserDefaults.standard.removeObject(forKey: Self.resultsKey)
-        UserDefaults.standard.removeObject(forKey: Self.pastDailyResultsKey)
-        UserDefaults.standard.set(date, forKey: Self.resetAtKey)
-        StatsSync.publishReset(at: date)
+        UserDefaults.standard.removeObject(forKey: resultsKey)
+        UserDefaults.standard.removeObject(forKey: pastDailyResultsKey)
+        UserDefaults.standard.set(date, forKey: resetAtKey)
+        StatsSync.publishReset(of: game, at: date)
     }
 
     /// Applies a reset made on another Mac.
@@ -230,7 +250,7 @@ final class StatsStore {
         if let resetAt, resetAt >= date { return false }
 
         resetAt = date
-        UserDefaults.standard.set(date, forKey: Self.resetAtKey)
+        UserDefaults.standard.set(date, forKey: resetAtKey)
 
         var changed = false
 
@@ -252,15 +272,15 @@ final class StatsStore {
     // MARK: - Persistence
 
     private func loadResults() {
-        resetAt = UserDefaults.standard.object(forKey: Self.resetAtKey) as? Date
-        if let data = UserDefaults.standard.data(forKey: Self.resultsKey) {
+        resetAt = UserDefaults.standard.object(forKey: resetAtKey) as? Date
+        if let data = UserDefaults.standard.data(forKey: resultsKey) {
             do {
                 results = try JSONDecoder().decode([GameResult].self, from: data)
             } catch {
                 Telemetry.report(error, area: "persistence", step: "stats_load")
             }
         }
-        if let data = UserDefaults.standard.data(forKey: Self.pastDailyResultsKey) {
+        if let data = UserDefaults.standard.data(forKey: pastDailyResultsKey) {
             do {
                 storedPastDailyResults = try JSONDecoder().decode([GameResult].self, from: data)
             } catch {
@@ -280,7 +300,7 @@ final class StatsStore {
     private func savePastDailyResults() {
         do {
             let data = try JSONEncoder().encode(storedPastDailyResults)
-            UserDefaults.standard.set(data, forKey: Self.pastDailyResultsKey)
+            UserDefaults.standard.set(data, forKey: pastDailyResultsKey)
         } catch {
             Telemetry.report(error, area: "persistence", step: "past_daily_stats_save")
         }
@@ -289,7 +309,7 @@ final class StatsStore {
     private func saveResults() {
         do {
             let data = try JSONEncoder().encode(results)
-            UserDefaults.standard.set(data, forKey: Self.resultsKey)
+            UserDefaults.standard.set(data, forKey: resultsKey)
         } catch {
             Telemetry.report(error, area: "persistence", step: "stats_save")
         }
@@ -320,7 +340,7 @@ final class StatsStore {
         var bySeed = dailyResultsBySeed
         var changed = false
 
-        for result in incoming where result.puzzleType == .daily {
+        for result in incoming where result.puzzleType == .daily && result.isPlausibleDailyResult {
             if let resetAt, result.completedAt <= resetAt { continue }
             if let existing = bySeed[result.dailySeed], !Self.isFirst(result, before: existing) { continue }
             bySeed[result.dailySeed] = result
@@ -334,18 +354,15 @@ final class StatsStore {
         saveResults()
 
         if let today = bySeed[seedFromDate(Date())] {
-            adoptAgreedStats(
-                forSeed: today.dailySeed,
+            let record = DailyRecord(game)
+            let stats = DailyStats(
+                seed: today.dailySeed,
                 won: today.won,
                 elapsedTime: today.elapsedTime,
-                flagCount: today.won ? Board.mineCount : 0
+                flagCount: today.won ? game.fullMarkCount : 0
             )
-            markCompleteAndRecordStats(
-                forSeed: today.dailySeed,
-                won: today.won,
-                elapsedTime: today.elapsedTime,
-                flagCount: today.won ? Board.mineCount : 0
-            )
+            record.adoptAgreedStats(stats)
+            record.complete(with: stats)
         }
         return true
     }
@@ -365,8 +382,12 @@ final class StatsStore {
     /// - Parameters:
     ///   - results: The initial results to populate.
     ///   - pastDailyResults: The initial past-daily results to populate.
-    static func forTesting(with results: [GameResult] = [], pastDailyResults: [GameResult] = []) -> StatsStore {
-        let store = StatsStore()
+    static func forTesting(
+        _ game: GameKind = .minesweeper,
+        with results: [GameResult] = [],
+        pastDailyResults: [GameResult] = []
+    ) -> StatsStore {
+        let store = StatsStore(game: game)
         store.results = results
         store.storedPastDailyResults = pastDailyResults
         return store

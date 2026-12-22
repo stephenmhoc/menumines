@@ -50,4 +50,9 @@ struct Cell: Equatable, Codable {
     var state: CellState
     let hasMine: Bool
     var isExploded: Bool = false
+
+    var isRevealed: Bool {
+        if case .revealed = state { return true }
+        return false
+    }
 }

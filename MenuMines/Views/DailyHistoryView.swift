@@ -13,8 +13,8 @@ struct DailyHistoryCursor: Equatable {
     private(set) var first: Date
     private(set) var last: Date
 
-    init(todaySeed: Int64, selectedSeed: Int64? = nil) {
-        let first = dateFromSeed(DailyHistory.launchSeed) ?? .distantPast
+    init(todaySeed: Int64, launchSeed: Int64, selectedSeed: Int64? = nil) {
+        let first = dateFromSeed(launchSeed) ?? .distantPast
         let last = max(dateFromSeed(todaySeed) ?? first, first)
         self.first = first
         self.last = last
@@ -66,7 +66,11 @@ struct DailyHistoryCursor: Equatable {
     /// unless it was on today.
     mutating func updateToday(_ todaySeed: Int64) {
         let wasOnToday = isOnToday
-        self = DailyHistoryCursor(todaySeed: todaySeed, selectedSeed: wasOnToday ? nil : seed)
+        self = DailyHistoryCursor(
+            todaySeed: todaySeed,
+            launchSeed: seedFromDate(first),
+            selectedSeed: wasOnToday ? nil : seed
+        )
     }
 
     private static func monthStart(of date: Date) -> Date {
@@ -86,6 +90,8 @@ struct DailyHistoryCursor: Equatable {
 /// each day on its own, and activating one plays it.
 struct DailyCompletionCalendarView: View {
     let todaySeed: Int64
+    /// The first day the game has a puzzle for.
+    let launchSeed: Int64
     /// Results from the day itself.
     let onTheDay: [Int64: GameResult]
     /// Results from past dailies, for days with no on-the-day result.
@@ -105,6 +111,7 @@ struct DailyCompletionCalendarView: View {
 
     init(
         todaySeed: Int64,
+        launchSeed: Int64,
         onTheDay: [Int64: GameResult],
         later: [Int64: GameResult],
         inProgress: Set<Int64>,
@@ -112,12 +119,13 @@ struct DailyCompletionCalendarView: View {
         onPlay: @escaping (Int64) -> Void
     ) {
         self.todaySeed = todaySeed
+        self.launchSeed = launchSeed
         self.onTheDay = onTheDay
         self.later = later
         self.inProgress = inProgress
         self.carriedOver = carriedOver
         self.onPlay = onPlay
-        _cursor = State(initialValue: DailyHistoryCursor(todaySeed: todaySeed))
+        _cursor = State(initialValue: DailyHistoryCursor(todaySeed: todaySeed, launchSeed: launchSeed))
     }
 
     /// Each tile is a puzzle, and puzzles are UTC days. Laying the month out in the player's
@@ -332,6 +340,7 @@ struct DailyCompletionCalendarView: View {
         DailyHistory.day(
             forSeed: seed,
             todaySeed: todaySeed,
+            launchSeed: launchSeed,
             onTheDay: onTheDay,
             later: later,
             inProgress: inProgress,

@@ -32,6 +32,10 @@ extension GamePanelTests {
                 min(SettingsView.idealContentSize(for: page).height, AppWindows.screenLimitedContentHeight),
                 SettingsView.Layout.minimumSize.height
             )
+            // The window's resize is animated, so it's given time to arrive.
+            for _ in 0..<20 where abs(window.contentLayoutRect.height - wanted) > 1 {
+                try await settle()
+            }
             let height = window.contentLayoutRect.height
             #expect(abs(height - wanted) <= 1, "\(page) is \(height)pt, wants \(wanted)pt")
         }
