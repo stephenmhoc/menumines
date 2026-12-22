@@ -39,7 +39,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
 
@@ -101,7 +101,7 @@ jobs:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
         run: |
           mkdir -p ~/.private_keys
-          echo "$ASC_API_KEY_P8_BASE64" | base64 --decode -o ~/.private_keys/AuthKey_${ASC_KEY_ID}.p8
+          (umask 077 && echo "$ASC_API_KEY_P8_BASE64" | base64 --decode > ~/.private_keys/AuthKey_${ASC_KEY_ID}.p8)
           echo "ASC_API_KEY_PATH=$HOME/.private_keys/AuthKey_${ASC_KEY_ID}.p8" >> "$GITHUB_ENV"
 
       - name: Prepare App Store Signing Assets
@@ -120,6 +120,9 @@ jobs:
 
       - name: Install Apple Certificate and Provisioning Profile
         run: |
+          # Once they're in the keychain, nothing else in the job needs the files.
+          trap 'rm -f "$APPLE_CERTIFICATE_PATH" "$INSTALLER_CERTIFICATE_PATH"' EXIT
+
           security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_NAME"
           security set-keychain-settings -lut 21600 "$KEYCHAIN_NAME"
           security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_NAME"
@@ -189,8 +192,8 @@ jobs:
             echo "::warning::SENTRY_AUTH_TOKEN is not set, so this build's dSYMs were not uploaded. Crashes will arrive unsymbolicated."
             exit 0
           fi
-          brew install getsentry/tools/sentry-cli
-          sentry-cli debug-files upload --include-sources "$ARCHIVE_PATH/dSYMs"
+          SENTRY_CLI=$(scripts/install-sentry-cli.sh "$RUNNER_TEMP/sentry-cli")
+          "$SENTRY_CLI" debug-files upload --include-sources "$ARCHIVE_PATH/dSYMs"
 
       - name: Generate ExportOptions.plist
         run: |
@@ -297,7 +300,7 @@ jobs:
           fi
 
       - name: Upload Test Results
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: test-results
@@ -305,7 +308,7 @@ jobs:
           retention-days: 7
 
       - name: Upload Archive Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: MenuMines-${{ env.BUILD_NUMBER }}.xcarchive
@@ -313,7 +316,7 @@ jobs:
           retention-days: 30
 
       - name: Upload Package Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: success()
         with:
           name: MenuMines-${{ env.VERSION }}-${{ env.BUILD_NUMBER }}

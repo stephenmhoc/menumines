@@ -121,6 +121,13 @@ if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
     exit 1
 fi
 
+# Both release workflows check this too: it's what keeps the two channels on one number.
+FILE_VERSION="$(tr -d '[:space:]' < "$PROJECT_DIR/VERSION")"
+if [[ "$VERSION" != "$FILE_VERSION" ]]; then
+    log_error "./VERSION says $FILE_VERSION, not $VERSION. Run scripts/set-version.sh $VERSION and commit first."
+    exit 1
+fi
+
 log_info "Version: $VERSION"
 log_info "Draft release: $DRAFT_RELEASE"
 log_info "Dry run: $DRY_RUN"
@@ -361,27 +368,16 @@ log_step "Signing for Sparkle"
 
 # Write private key to temp file
 SPARKLE_KEY_FILE=$(mktemp)
+trap 'rm -f "$SPARKLE_KEY_FILE"' EXIT
 echo "$SPARKLE_PRIVATE_KEY" > "$SPARKLE_KEY_FILE"
-trap "rm -f $SPARKLE_KEY_FILE" EXIT
 
-# Find sign_update tool
-SIGN_UPDATE=$(find "$BUILD_DIR/spm-cache" -name "sign_update" -type f 2>/dev/null | head -1)
+"$PROJECT_DIR/scripts/check-sparkle-key.swift" "$SPARKLE_KEY_FILE" "$DMG_STAGING/MenuMines.app"
 
+# From the Sparkle version the app is built with, which is what knows how to sign feeds.
+SIGN_UPDATE=$(find "$BUILD_DIR/spm-cache" -path '*old_dsa_scripts*' -prune -o -name sign_update -type f -print 2>/dev/null | head -1)
 if [[ -z "$SIGN_UPDATE" ]]; then
-    log_warn "sign_update not found in SPM cache, building from source..."
-
-    SPARKLE_BUILD_DIR="$BUILD_DIR/sparkle-build"
-    git clone --depth 1 --branch 2.5.0 https://github.com/sparkle-project/Sparkle.git "$SPARKLE_BUILD_DIR/Sparkle"
-
-    cd "$SPARKLE_BUILD_DIR/Sparkle"
-    xcodebuild -project Sparkle.xcodeproj \
-        -scheme sign_update \
-        -configuration Release \
-        -derivedDataPath "$SPARKLE_BUILD_DIR/derived" \
-        ONLY_ACTIVE_ARCH=NO
-
-    SIGN_UPDATE="$SPARKLE_BUILD_DIR/derived/Build/Products/Release/sign_update"
-    cd "$PROJECT_DIR"
+    log_error "sign_update isn't in the resolved Sparkle package."
+    exit 1
 fi
 
 # Sign the ZIP - sign_update outputs: sparkle:edSignature="..." length="..."
@@ -390,6 +386,10 @@ log_info "sign_update output: $SIGN_OUTPUT"
 
 # Extract just the signature value
 SPARKLE_SIGNATURE=$(echo "$SIGN_OUTPUT" | sed -n 's/.*sparkle:edSignature="\([^"]*\)".*/\1/p')
+if [[ -z "$SPARKLE_SIGNATURE" ]]; then
+    log_error "sign_update didn't return a signature."
+    exit 1
+fi
 log_info "Sparkle signature: $SPARKLE_SIGNATURE"
 
 # Extract length from sign_update output, fall back to stat
@@ -407,6 +407,10 @@ PUB_DATE=$(date -u +"%a, %d %b %Y %H:%M:%S +0000")
 
 # Use custom release notes or sensible default
 RELEASE_NOTES="${RELEASE_NOTES_HTML:-<h2>MenuMines v$VERSION</h2><p>Bug fixes and improvements.</p>}"
+# "]]>" would end the CDATA section early and break the feed for everyone.
+CDATA_END=']]>'
+CDATA_SPLIT=']]]]><![CDATA[>'
+RELEASE_NOTES="${RELEASE_NOTES//"$CDATA_END"/$CDATA_SPLIT}"
 
 cat > "$BUILD_DIR/appcast.xml" <<EOF
 <?xml version="1.0" encoding="utf-8"?>
@@ -433,7 +437,15 @@ cat > "$BUILD_DIR/appcast.xml" <<EOF
 </rss>
 EOF
 
-log_info "Appcast generated at $BUILD_DIR/appcast.xml"
+xmllint --noout "$BUILD_DIR/appcast.xml"
+
+# Installed copies refuse a feed that isn't signed (SURequireSignedFeed). Signing comes after the
+# last change to the file, and is checked before anything is published.
+"$SIGN_UPDATE" "$BUILD_DIR/appcast.xml" --ed-key-file "$SPARKLE_KEY_FILE"
+"$SIGN_UPDATE" --verify "$BUILD_DIR/appcast.xml" --ed-key-file "$SPARKLE_KEY_FILE"
+rm -f "$SPARKLE_KEY_FILE"
+
+log_info "Appcast generated and signed at $BUILD_DIR/appcast.xml"
 
 # ──────────────────────────────────────────────────────────────────────────────
 # Create GitHub Release
@@ -468,12 +480,17 @@ Built on $(date '+%Y-%m-%d %H:%M:%S')
 EOF
 )
 
+# The name the README's download instructions use, the same for every version.
+STABLE_DMG_PATH="$BUILD_DIR/MenuMines.dmg"
+cp "$DMG_PATH" "$STABLE_DMG_PATH"
+
 # Create release arguments
 RELEASE_ARGS=(
     "$TAG_NAME"
     --title "$RELEASE_NAME"
     --notes "$RELEASE_BODY"
     "$DMG_PATH"
+    "$STABLE_DMG_PATH"
     "$ZIP_PATH"
     "$BUILD_DIR/appcast.xml"
 )

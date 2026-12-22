@@ -12,6 +12,9 @@ require "tmpdir"
 require "time"
 require "uri"
 
+# Everything written here is a private key, or could be: for this user only.
+File.umask(0o077)
+
 API_BASE = "https://api.appstoreconnect.apple.com"
 
 def env_fetch(name)
