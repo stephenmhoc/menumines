@@ -31,31 +31,29 @@ MenuMines/
 ├── MenuMinesIntents.swift      # App Intents: Open Game, Get Current Streak
 ├── GlobalHotKey.swift          # Optional global shortcut that opens the panel (Carbon hot key)
 ├── Constants.swift             # UserDefaults keys for settings
-├── UpdateManager.swift         # Build channel detection; Sparkle, direct build only
-├── AppStoreScreenshotExporter.swift # Debug-only mock-up that renders AppStoreScreenshots/
-├── Info.plist, Info-Direct.plist
-├── MenuMines.entitlements, MenuMines-Direct.entitlements, MenuMines-Dev.entitlements
+├── UpdateManager.swift         # Sparkle, compiled into released builds only
+├── Info.plist
 ├── PrivacyInfo.xcprivacy
 ├── Models/                     # Shared by every game
 │   ├── AccessibilityAnnouncer.swift # Debounced VoiceOver announcements, Minesweeper cell descriptions
+│   ├── AppStoreImport.swift    # Brings over the App Store version's results and settings, once
 │   ├── DailyBoard.swift        # UTC seed/date conversion
 │   ├── DailyHistory.swift      # Launch date, which past days can be played and how
 │   ├── DailyRecord.swift       # Which of a game's days are finished on this Mac, and their stats
 │   ├── DayWatcher.swift        # Rolls the games over at UTC midnight, wake and clock change
-│   ├── GameKind.swift          # The games: storage prefix, launch day, leaderboard, session
+│   ├── GameKind.swift          # The games: storage prefix, launch day, session
 │   ├── GameLibrary.swift       # Every game's session, and which one the player is on
 │   ├── GameOutcome.swift       # What's worth saying when a game ends: new best, streak, unlucky
 │   ├── GameResult.swift        # Win/loss result with timing, and PuzzleType
 │   ├── GameSession.swift       # @Observable base of every game: daily rules, clock, saving, reset lock
 │   ├── GameTimer.swift         # Monotonic game clock, MM:SS formatting
-│   ├── Leaderboard.swift       # Game Center, App Store build only
 │   ├── MenuBarIconState.swift  # Menu bar icon state machine
 │   ├── ResetAction.swift       # What the reset command does with a board, and its wording
 │   ├── SavedGames.swift        # Which saved game to come back to
 │   ├── SessionSnapshot.swift   # Where a game's saved games are kept
 │   ├── StatsStore.swift        # A game's results, one store per game (`StatsStore.of`)
 │   ├── StatsStore+PastDailies.swift # Past-daily results: metrics, recording, merging
-│   ├── StatsSync.swift         # iCloud key-value sync, App Store build only
+│   ├── StatsSync.swift         # iCloud key-value sync, not connected yet (`ICLOUD_SYNC_ENABLED`)
 │   ├── Telemetry.swift         # The only file that talks to Sentry
 │   ├── Minesweeper/
 │   │   ├── Board.swift         # 9x9 grid, mine placement, reveal logic
@@ -95,7 +93,8 @@ MenuMines/
 │   ├── Assets.xcassets         # Accent color
 │   └── Localizable.xcstrings   # String Catalog, English the development language
 MenuMinesTests/                 # XCTest and Swift Testing suites, hosted by the Debug app
-├── AuditRegressionTests.swift  # Daily lifecycle, timer, leaderboard, iCloud sync, sharing, puzzle day
+├── AppStoreImportTests.swift   # What comes over from the App Store version, and what doesn't
+├── AuditRegressionTests.swift  # Daily lifecycle, timer, iCloud sync, sharing, puzzle day
 ├── BeaconsPuzzleTests.swift    # The generator: sound, unbiased by number, and frozen; the board's rules
 ├── BeaconsSessionTests.swift   # Beacons' moves, undo, results and restoring; GameLibrary
 ├── GamePanelBeaconsTests.swift # The panel suite: switching games, Beacons by key and mouse
@@ -121,8 +120,6 @@ MenuMinesTests/                 # XCTest and Swift Testing suites, hosted by the
 ├── BoardThemeTests.swift, MenuBarIconStateTests.swift, SettingsTests.swift, SettingsViewLayoutTests.swift
 └── StatsStoreTests.swift
 scripts/                        # test.sh, set-version.sh, install-sentry-cli.sh, check-sparkle-key.swift, release-direct.sh, notarize.sh, make_app_icon.py
-Tools/app_store_connect_signing.rb # Signing assets for the App Store release workflow
-docs/APPSTORE_SETUP.md          # App Store Connect setup and screenshots
 ```
 
 ## Project File and Build Identities
@@ -130,15 +127,13 @@ docs/APPSTORE_SETUP.md          # App Store Connect setup and screenshots
 `project.yml` is the source of truth for the Xcode project; edit it and run `xcodegen generate`.
 The generated `MenuMines.xcodeproj` stays committed so CI doesn't need XcodeGen.
 
-| Configuration | Bundle ID | Icon | iCloud / Game Center / Sparkle |
+| Configuration | Bundle ID | Icon | Sparkle |
 | --- | --- | --- | --- |
-| Debug | `com.merimerimeri.MenuMines.dev` | `AppIcon-Dev` | None |
-| Release | `com.merimerimeri.MenuMines` | `AppIcon` | iCloud, Game Center |
-| Release-Direct | `com.merimerimeri.MenuMines` | `AppIcon` | Sparkle |
+| Debug | `com.merimerimeri.MenuMines.dev` | `AppIcon-Dev` | No |
+| Release | `com.merimerimeri.MenuMines` | `AppIcon` | Yes (`SPARKLE_ENABLED`) |
 
-Debug has its own identity so it can't touch a real install's defaults, stats or iCloud data.
-Because Debug compiles none of the service code, `scripts/test.sh` also builds both shipping
-configurations.
+There's one app target. Debug has its own identity so it can't touch a real install's defaults, stats
+or iCloud data. Because Debug compiles no Sparkle code, `scripts/test.sh` also builds Release.
 
 ### App Icon
 
@@ -202,7 +197,7 @@ well as colors. Regions are numbered in reading order: numbered any other way, t
 beacon away. The generator turns or mirrors each puzzle at random, so no corner is favored, and allows at
 most two two-cell regions. Nothing loses it but Show Solution, always confirmed, which counts as a loss. It's also how
 an unfinishable daily is got out of the way, since one under way is carried over until it's done. The
-clock starts at the first mark, though the puzzle can be read before it, so there's no leaderboard.
+clock starts at the first mark, though the puzzle can be read before it, so times aren't comparable between players.
 
 **Adding a game:** a `GameKind` case (stored name, `launchSeed` set to its release day in UTC, wording),
 a snapshot that conforms to `SessionSnapshot`, a `GameSession` subclass, a board view and its case in
@@ -214,7 +209,9 @@ AppKit owns the shell and SwiftUI draws the content. `StatusItemController` runs
 non-activating game panel, `AppWindows` builds Stats and Settings, and About is the standard
 panel. Each panel open makes a new hosting controller, because `MenuContentView`'s `onAppear`/`onDisappear` start and stop the
 game clock. The SwiftUI `Settings` scene is an empty placeholder, since an app must declare a scene.
-`GamePanelTests` sends real key events to a real panel, so run them after changing focus handling.
+`GamePanelTests` sends real key events to a real panel, so run them after changing focus handling. A click
+anywhere else, or another app coming forward, closes the panel as it should, so using the Mac during a run
+fails them with "The previous key closed the panel": run them again hands off before looking for a bug.
 
 - **Icon:** `StatusIconUpdater` draws a template `NSImage` per `MenuBarIconState` (an SF Symbol
   grid with a badge in a punched-out ring) into the square status item, following the game by
@@ -251,7 +248,7 @@ game clock. The SwiftUI `Settings` scene is an empty placeholder, since an app m
 - **Windows:** Stats, Settings and About can't be minimised, join the active Space over full-screen
   apps, and Stats and Settings reopen where they were left. A closed window's controller is let go.
   `yieldFocusIfNoWindowsRemain` hides the app only when no titled window of any kind (Sparkle,
-  Game Center, alerts) is left besides the closing one. The main menu routes About, ⌘, and ⌘W to
+  alerts) is left besides the closing one. The main menu routes About, ⌘, and ⌘W to
   the app's own windows, since the SwiftUI `Settings` scene is a placeholder.
 
 ### Board and Panel Content
@@ -306,15 +303,14 @@ game clock. The SwiftUI `Settings` scene is an empty placeholder, since an app m
   `NSTabViewController` (`SettingsTabController`, `.preference` toolbar style): General (launch at
   login, shortcut, Menu Bar), Game (continuous play, confirm reset, Statistics), Appearance (the
   board theme, `BoardThemePicker`) and Advanced (Privacy when crash reporting is compiled in,
-  Updates in the direct build, Build on a pre-release channel; the page is left out when a build
-  has none). The window is titled for its page, as the HIG asks, so tests find it by
+  Updates in a released build, Build in a development one). The window is titled for its page, as the HIG asks, so tests find it by
   `AppWindows.settingsIdentifier`, not its title. It reopens on the last page for the session.
   Each page is a grouped form; labels are sentence case with a one-line description in plain HIG
   voice. The window is as tall as the page, follows it when the page changes (`AppWindows.fit`,
   top edge pinned) and scrolls only when the screen is shorter.
 - **About** is AppKit's standard About panel (`NSApp.orderFrontStandardAboutPanel`): name, version
   and copyright come from the Info dictionary, the credits add the description, support address
-  and build channel. `AboutWindow.show` treats it like the app's own windows (panel out of the way,
+  and, in a development build, that it is one. `AboutWindow.show` treats it like the app's own windows (panel out of the way,
   raised over other apps, joins the active Space, focus handed back on close through
   `AppWindows.windowWillClose`). AppKit builds a new panel after one is closed, so a closed one is
   never reused. In a synchronous test, reopening it inside one autorelease pool crashes AppKit;
@@ -329,9 +325,9 @@ game clock. The SwiftUI `Settings` scene is an empty placeholder, since an app m
   toolbar (`sceneBridgingOptions = [.toolbars]`, title hidden beside it). Summary and Recent are
   grouped forms of `LabeledContent`, with `ContentUnavailableView` when there's nothing yet; times
   are spoken through `TimeInterval.spokenDuration` and an empty figure as "no data". Reset
-  Statistics… and Leaderboard are push buttons, and the reset alert names its game, resets the one
-  it was asked about even if the window is turned to another, and says it reaches every Mac
-  through iCloud in the App Store build. The content reports its height, and `AppWindows.fit`
+  Statistics… is a push button, and the reset alert names its game, resets the one it was asked
+  about even if the window is turned to another, and says it reaches every Mac when iCloud sync is
+  compiled in. The content reports its height, and `AppWindows.fit`
   resizes the window to it with the top edge pinned, animated unless Reduce Motion is on. It
   works in the toolbar-free part of the content (`contentLayoutRect`), so it can be asked again.
 - **Daily History** (`DailyHistoryView.swift`, tiles in `DailyHistoryTiles.swift`) always lays out
@@ -356,9 +352,16 @@ the panel is up, and closing the panel is what hands focus back.
 ### Agent App Configuration
 Set `LSUIElement = YES` in Info.plist to hide from Dock. The UI must provide a Quit button since there's no Dock icon to right-click. `LSApplicationCategoryType` is set to `public.app-category.utilities` (not `puzzle-games`) to prevent macOS Game Mode from activating.
 
-## Direct Distribution & Sparkle Auto-Updates
+## Distribution & Sparkle Auto-Updates
 
-The app ships two variants: **App Store** (MenuMines target) and **Direct** (MenuMinesDirect target). The Direct build uses Sparkle 2.x for auto-updates.
+The app is a direct download, signed with a Developer ID, notarized, and updated by Sparkle 2.x. It was
+on the Mac App Store until December 2026, and won't be again.
+
+**Players from the App Store version** have their data in that version's sandbox container
+(`~/Library/Containers/com.merimerimeri.MenuMines`), which an unsandboxed app with the same bundle ID
+doesn't read. `AppStoreImport` takes it over, once, before anything else reads the settings: settings
+not made here, and game by game, everything if this version hasn't been played. If it has, results are merged
+in (past any reset made here) and unfinished dailies come along where they don't clash. A failed read is tried again, three times in all.
 
 ### How Updates Work
 
@@ -374,22 +377,22 @@ The app ships two variants: **App Store** (MenuMines target) and **Direct** (Men
   right-click menus. Choosing it shows Sparkle's window, in front; attention or the session ending
   clears the mark. Checks the player starts are shown at once, as before.
 - Settings → Updates: automatic checks, automatic download and install (disabled while checks are
-  off), the last check date and Check for Updates…. Debug and the App Store build compile none of it.
+  off), the last check date and Check for Updates…. Debug compiles none of it.
 
-### Entitlements
+### Sandbox and Entitlements
 
-The two targets use separate entitlements files:
+The app must NOT be sandboxed: Sparkle's installer fails with the sandbox on, because its XPC services
+can't communicate through it. It needs no entitlements, so there's no entitlements file.
 
-- `MenuMines.entitlements` — App Store target: sandboxed (`com.apple.security.app-sandbox`)
-- `MenuMines-Direct.entitlements` — Direct target: **not sandboxed**, only `network.client`
-
-The Direct build must NOT be sandboxed. Sparkle's installer fails with sandbox enabled because its XPC services cannot communicate through the sandbox boundary. The App Store target stays sandboxed as required by Apple.
+iCloud key-value storage is allowed for Developer ID apps, but its entitlement is a restricted one:
+macOS refuses to launch an app that has it without a matching embedded provisioning profile. Game Center
+isn't available outside the App Store.
 
 ### Release Flow
 
 Both `scripts/release-direct.sh` and `.github/workflows/release-direct.yml` follow the same pipeline:
 
-1. Build & archive with `MenuMines-Direct` scheme / `Release-Direct` configuration
+1. Build & archive the `MenuMines` scheme in its `Release` configuration
 2. Notarize the app, then create and notarize the DMG
 3. Create a ZIP from the same staged `MenuMines.app` for Sparkle
 4. Sign the **ZIP** (not DMG) with Sparkle's `sign_update` tool
@@ -407,18 +410,17 @@ removed as soon as they've been used, and workflow inputs passed through `env`, 
 
 ### Key Files
 
-- `MenuMines/Info-Direct.plist` — `SUFeedURL`, `SUPublicEDKey`, `SUEnableAutomaticChecks`
+- `MenuMines/Info.plist` — `SUFeedURL`, `SUPublicEDKey`, `SUEnableAutomaticChecks`
 - `MenuMines/UpdateManager.swift` — `SPUStandardUpdaterController` init (behind `SPARKLE_ENABLED` flag)
-- `MenuMines/MenuMines-Direct.entitlements` — unsandboxed entitlements for Direct build
 
 ## Releasing
 
-See the [Distribution section in README.md](README.md#distribution) for release workflows, tag conventions, and required GitHub Secrets.
+See the [Distribution section in README.md](README.md#distribution) for the release workflow, tag convention, and required GitHub Secrets.
 
 ## Build Commands
 
 ```bash
-# Regenerate the project, run tests, and build both shipping configurations
+# Regenerate the project, run tests, and build the released configuration
 scripts/test.sh
 
 # Build release
@@ -550,16 +552,16 @@ rules are every game's (`GameSession`). Where a flag, mine or reveal is named, t
 
 ### Puzzle Types
 
-| `PuzzleType` | What it is | Recorded | Streaks, daily stats, leaderboard | Reset |
+| `PuzzleType` | What it is | Recorded | Streaks, daily stats | Reset |
 | --- | --- | --- | --- | --- |
-| `.daily` | Today's board, started on its day (may be finished after it, see below) | `StatsStore.results`, once per day | Yes (leaderboard only if finished on the day) | Locked once started |
+| `.daily` | Today's board, started on its day (may be finished after it, see below) | `StatsStore.results`, once per day | Yes | Locked once started |
 | `.random` | Continuous play after the daily | `StatsStore.results`, every game | All-games stats only | Free |
 | `.pastDaily` | An earlier day with no result, played for the first time | `StatsStore.pastDailyResults`, once per day | Never | Locked once started |
 | `.practice` | An earlier day that already has a result | Never | Never | Free |
 
 **Streaks mean "played on the day", and that is kept by storage, not by filtering.** Past-daily
 results live in their own array, UserDefaults key and iCloud keys. Nothing that computes streaks,
-daily stats, all-games stats or the leaderboard reads them, so a missed day can be filled in on
+daily stats or all-games stats reads them, so a missed day can be filled in on
 the calendar without ever joining or repairing a streak. Do not move them into `results`.
 
 - Past days run from `DailyHistory.launchSeed` (2026-01-31, the day v1.0.0 was published) through
@@ -569,7 +571,7 @@ the calendar without ever joining or repairing a streak. Do not move them into `
 - If a day has both an on-the-day result and a past-daily result (two Macs, before syncing), the
   on-the-day one is shown and counted. `pastDailyResults` leaves that day out, so no day counts twice.
 - A past daily never touches `dailyCompletionSeed`, `dailyStats_<seed>` or the menu bar icon's
-  "today" state, and is never submitted to Game Center.
+  "today" state.
 - Daily History is the only way to an earlier day. The panel doesn't offer one: an earlier
   "Play a Missed Day" button and gear-menu item duplicated the calendar and were removed.
   Continuous play is unchanged: reset still deals a random board.
@@ -586,8 +588,7 @@ A daily started before UTC midnight and still `.playing` afterwards is **carried
 player's one attempt at that day, so it's treated as that day's game in progress everywhere:
 
 - **It stays a `.daily` and counts on its day.** Finishing it records an on-the-day result for its
-  seed (streak, daily stats, `dailyCompletionSeed` only moves forward), whenever it's finished. It's
-  never submitted to Game Center, which only takes a win finished on the day itself. The rule is
+  seed (streak, daily stats, `dailyCompletionSeed` only moves forward), whenever it's finished. The rule is
   simply "started on its day": it doesn't depend on continuous play, relaunches or visiting other days.
 - **It's never dropped.** It lives in `gameSnapshot` (or on the board) until it's finished. Launch
   restores it whichever way continuous play is set (`restoreFreshGame` used to drop it with continuous
@@ -656,7 +657,7 @@ depending on the setting.
 - `pastDailyResults`: Past-daily results (`StatsStore.storedPastDailyResults`), one per day
 - `statsResetAt`: When statistics were last erased. Covers both kinds of result
 
-**iCloud keys (App Store build):** `results.<yyyymm>` for on-the-day results, `past.<yyyymm>` for
+**iCloud keys:** `results.<yyyymm>` for on-the-day results, `past.<yyyymm>` for
 past dailies, `statsResetAt`, and the read-only legacy `dailyResults`. Incoming results that couldn't be
 real (`GameResult.isPlausibleDailyResult`) are left out. Both kinds merge the same
 way: one result per day, the first finished.
@@ -739,7 +740,7 @@ String(localized: "cell_state_mines \(count)")              // key "cell_state_m
 ### The String Catalog
 
 All user-facing text is in `MenuMines/Resources/Localizable.xcstrings`, with English as the
-development language. Both app targets bundle it (it's under `MenuMines/`, which `project.yml`
+development language. The app bundles it (it's under `MenuMines/`, which `project.yml`
 takes whole). Keys are semantic (`reset_new_game`, not "New Game"). Every entry is marked
 `"extractionState" : "manual"`: the catalog is the source, and some keys are only reached through a
 variable or a ternary, which Xcode's extraction can't see and would otherwise mark stale.
@@ -757,8 +758,7 @@ variable or a ternary, which Xcode's extraction can't see and would otherwise ma
   (`stats_recent_won_accessibility`, `stats_calendar_day_today_won`), use a label and a value for
   VoiceOver, or `.formatted(.list(type: .and))` / `.or` for a real list.
 - **Not for the catalog:** text that isn't language, through `Text(verbatim:)` so Xcode doesn't add
-  it as a key: board numbers and the mine counter (game glyphs, like the clock), emoji, previews and
-  the English App Store screenshot mock-up.
+  it as a key: board numbers and the mine counter (game glyphs, like the clock), emoji and previews.
 
 Adding a string:
 1. Add the key to `Localizable.xcstrings` (in Xcode's catalog editor, or as JSON keeping the file's

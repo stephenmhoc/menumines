@@ -18,13 +18,13 @@ extension GamePanelTests {
         let window = try await openSettings()
         defer { window.close() }
         let tabs = try #require(window.contentViewController as? SettingsTabController)
-        #expect(tabs.tabViewItems.compactMap { $0.identifier as? String } == SettingsPage.available.map(\.rawValue))
+        #expect(tabs.tabViewItems.compactMap { $0.identifier as? String } == SettingsPage.allCases.map(\.rawValue))
         #expect(tabs.selectedPage == .general)
         #expect(window.title == SettingsPage.general.title)
         #expect(window.toolbar != nil)
 
         for page in [SettingsPage.appearance, .game, .general] {
-            tabs.selectedTabViewItemIndex = try #require(SettingsPage.available.firstIndex(of: page))
+            tabs.selectedTabViewItemIndex = try #require(SettingsPage.allCases.firstIndex(of: page))
             try await settle()
             #expect(window.title == page.title)
             #expect(SettingsTabController.lastPage == page)

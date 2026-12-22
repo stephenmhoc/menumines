@@ -447,7 +447,6 @@ private struct GameView: View {
             if library.isShowing {
                 session.resumeTimer()
             }
-            Leaderboard.retryPendingScore()
             isBoardFocused = true
             // Again once the last game's board has gone, since that can take the focus with it
             // and leave no key working until a click.

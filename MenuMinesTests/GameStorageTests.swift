@@ -31,7 +31,6 @@ struct GameStorageTests {
         }
         #expect(GameKind.allCases.map(\.rawValue) == ["minesweeper", "beacons"])
         #expect(GameKind.minesweeper.launchSeed == 2026_01_31)
-        #expect(GameKind.minesweeper.leaderboardID == "com.merimerimeri.MenuMines.daily.time")
     }
 
     @Test("Finishing a day in one game leaves the other's day open")

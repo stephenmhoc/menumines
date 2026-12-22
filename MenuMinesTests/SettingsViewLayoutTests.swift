@@ -8,15 +8,15 @@ struct SettingsViewLayoutTests {
     @Test("Every Settings page stays within a reasonable window height")
     @MainActor
     func testSettingsPagesStayWithinMaxHeight() {
-        for page in SettingsPage.available {
+        for page in SettingsPage.allCases {
             // The window is sized from this measurement, since the form in it scrolls.
             let fittingSize = SettingsView.idealContentSize(for: page)
 
             // A form that reports no height collapses the window to its title bar.
             #expect(fittingSize.height >= 100, "\(page) reports only \(fittingSize.height)pt")
 
-            // The direct build adds an Updates section this target cannot compile, so leave
-            // headroom rather than tuning this to the exact App Store measurement.
+            // A released build has an Updates section that this one doesn't compile, so leave
+            // headroom rather than tuning this to the exact measurement.
             #expect(
                 fittingSize.height <= SettingsView.Layout.maxHeight,
                 "\(page) needs \(fittingSize.height)pt, ceiling is \(SettingsView.Layout.maxHeight)pt"
@@ -24,10 +24,9 @@ struct SettingsViewLayoutTests {
         }
     }
 
-    @Test("General, Game and Appearance are in every build, in that order")
-    func testPagesInEveryBuild() {
-        let available = SettingsPage.available
-        #expect(Array(available.prefix(3)) == [.general, .game, .appearance])
+    @Test("The pages are in their usual order")
+    func testPageOrder() {
+        #expect(SettingsPage.allCases == [.general, .game, .appearance, .advanced])
     }
 
     @Test("Every page has a title and a symbol that exists")

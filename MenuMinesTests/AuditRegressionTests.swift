@@ -365,38 +365,6 @@ struct GameTimerTests {
     }
 }
 
-@Suite("Leaderboard rules")
-struct LeaderboardRulesTests {
-    private func seconds(
-        _ elapsed: TimeInterval = 61.9,
-        type: PuzzleType = .daily,
-        won: Bool = true,
-        seed: Int64 = 20260102
-    ) -> Int? {
-        Leaderboard.submittableSeconds(
-            elapsedTime: elapsed, puzzleType: type, won: won, seed: seed, todaySeed: 20260102
-        )
-    }
-
-    @Test("Today's win is submitted as the seconds the player saw")
-    func testTodaysWin() {
-        #expect(seconds() == 61)
-    }
-
-    @Test("Yesterday's board never reaches today's leaderboard")
-    func testYesterdaysBoard() {
-        #expect(seconds(seed: 20260101) == nil)
-    }
-
-    @Test("Losses and unranked puzzles aren't submitted")
-    func testUnsubmitted() {
-        #expect(seconds(won: false) == nil)
-        #expect(seconds(type: .random) == nil)
-        #expect(seconds(type: .practice) == nil)
-        #expect(seconds(0.4) == nil)
-    }
-}
-
 /// Serialized because a store writes through to UserDefaults.
 @Suite("iCloud sync", .serialized)
 @MainActor

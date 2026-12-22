@@ -301,12 +301,6 @@ struct StatsWindow: View {
             .accessibilityHint(String(localized: "stats_reset_accessibility_hint"))
 
             Spacer()
-
-            if Leaderboard.isAvailable, navigation.game.leaderboardID != nil {
-                Button(String(localized: "leaderboard_button")) {
-                    Leaderboard.show()
-                }
-            }
         }
         .padding(.horizontal, 20)
         .padding(.top, 4)

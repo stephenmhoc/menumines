@@ -173,8 +173,8 @@ struct GlobalShortcut: Codable, Equatable {
 /// Registers the player's shortcut with the system, so that it reaches the app whichever app
 /// is in front.
 ///
-/// Carbon's `RegisterEventHotKey` is used because it needs no Accessibility permission and
-/// works in the sandbox, where watching every key press would not.
+/// Carbon's `RegisterEventHotKey` is used because it needs no Accessibility permission,
+/// where watching every key press would.
 @MainActor
 enum GlobalHotKey {
     /// What the shortcut does. Set by the app delegate, which owns the panel.

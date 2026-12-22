@@ -4,7 +4,7 @@ import AppKit
 ///
 /// AppKit fills in the icon, the name this build goes by, the version and build (selectable),
 /// and the copyright from `NSHumanReadableCopyright`. The credits add what's ours: a line on
-/// what the app is, the support address, and which channel this copy came from.
+/// what the app is, the support address, and whether this is a development build.
 ///
 /// The panel is AppKit's, so there's no controller of ours to hold. It's treated like the
 /// app's own windows all the same: the game panel gets out of its way, it comes forward over
@@ -41,7 +41,7 @@ enum AboutWindow {
         panel.orderFrontRegardless()
     }
 
-    /// What the app is, where to get help, and which build this is.
+    /// What the app is, where to get help, and whether it's a build players don't have.
     static var credits: NSAttributedString {
         let paragraph = NSMutableParagraphStyle()
         paragraph.alignment = .center
@@ -61,15 +61,16 @@ enum AboutWindow {
         if let url = URL(string: "mailto:\(address)") {
             link[.link] = url
         }
-        credits.append(NSAttributedString(string: address + "\n", attributes: link))
+        credits.append(NSAttributedString(string: address, attributes: link))
 
-        let channel = BuildChannel.current
-        var channelAttributes = body
-        if channel.isPreRelease {
-            channelAttributes[.foregroundColor] = NSColor.systemOrange
-            channelAttributes[.font] = NSFont.boldSystemFont(ofSize: NSFont.smallSystemFontSize)
+        if !UpdateManager.isUpdateSupported {
+            var label = body
+            label[.foregroundColor] = NSColor.systemOrange
+            label[.font] = NSFont.boldSystemFont(ofSize: NSFont.smallSystemFontSize)
+            credits.append(NSAttributedString(
+                string: "\n" + String(localized: "build_channel_development"), attributes: label
+            ))
         }
-        credits.append(NSAttributedString(string: channel.displayName, attributes: channelAttributes))
         return credits
     }
 }

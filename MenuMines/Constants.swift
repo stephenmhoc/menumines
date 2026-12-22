@@ -43,5 +43,8 @@ enum Constants {
 
         /// Set once the app has been launched, so that the game shows itself the first time only.
         static let hasLaunched = "com.menumines.hasLaunched"
+
+        /// How often the App Store version's data has been tried. See `AppStoreImport`.
+        static let appStoreImportAttempts = "com.menumines.appStoreImportAttempts"
     }
 }

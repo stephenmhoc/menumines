@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 #
-# Runs the tests, then compiles both shipping configurations. Tests run on Debug, which has
-# iCloud, Game Center and Sparkle compiled out, so only building the others proves that code
-# still compiles. Run this before every commit.
+# Runs the tests, then compiles the released configuration. Tests run on Debug, which has
+# Sparkle compiled out, so only building Release proves that code still compiles. Run this
+# before every commit.
 
 set -euo pipefail
 
@@ -26,4 +26,3 @@ fi
 
 xcodebuild test -scheme MenuMines -configuration Debug "${BUILD_ARGS[@]}"
 xcodebuild build -scheme MenuMines -configuration Release "${BUILD_ARGS[@]}"
-xcodebuild build -scheme MenuMines-Direct -configuration Release-Direct "${BUILD_ARGS[@]}"

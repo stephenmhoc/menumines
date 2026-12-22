@@ -8,11 +8,6 @@ final class SettingsTabController: NSTabViewController {
     /// The page Settings showed last, which it opens to again for the rest of the session.
     static var lastPage: SettingsPage = .general
 
-    /// The page Settings opens to: the last one, if this build still has it.
-    static var openingPage: SettingsPage {
-        SettingsPage.available.contains(lastPage) ? lastPage : .general
-    }
-
     var selectedPage: SettingsPage? {
         guard tabViewItems.indices.contains(selectedTabViewItemIndex) else { return nil }
         return (tabViewItems[selectedTabViewItemIndex].identifier as? String).flatMap(SettingsPage.init(rawValue:))
@@ -22,7 +17,7 @@ final class SettingsTabController: NSTabViewController {
         super.init(nibName: nil, bundle: nil)
         tabStyle = .toolbar
 
-        for page in SettingsPage.available {
+        for page in SettingsPage.allCases {
             let host = NSHostingController(rootView: SettingsView(page: page))
             // The form scrolls and so reports no height of its own; the window's size is ours.
             host.sizingOptions = []
@@ -35,7 +30,7 @@ final class SettingsTabController: NSTabViewController {
             addTabViewItem(item)
         }
 
-        if let index = SettingsPage.available.firstIndex(of: Self.openingPage) {
+        if let index = SettingsPage.allCases.firstIndex(of: Self.lastPage) {
             selectedTabViewItemIndex = index
         }
     }

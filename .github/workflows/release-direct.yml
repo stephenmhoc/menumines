@@ -1,4 +1,4 @@
-name: Release Direct Distribution
+name: Release
 
 on:
   push:
@@ -22,8 +22,8 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  SCHEME: MenuMines-Direct
-  CONFIGURATION: Release-Direct
+  SCHEME: MenuMines
+  CONFIGURATION: Release
   ARCHIVE_PATH: build/MenuMines.xcarchive
   EXPORT_PATH: build/export
   DMG_PATH: build/MenuMines.dmg
@@ -73,7 +73,7 @@ jobs:
 
       - name: Verify Build Settings
         run: |
-          echo "=== Checking SWIFT_ACTIVE_COMPILATION_CONDITIONS for MenuMinesDirect Release-Direct ==="
+          echo "=== Checking SWIFT_ACTIVE_COMPILATION_CONDITIONS for MenuMines Release ==="
           xcodebuild -showBuildSettings \
             -scheme "$SCHEME" \
             -configuration "$CONFIGURATION" \
@@ -140,9 +140,7 @@ jobs:
             VERSION="${VERSION%-direct}"
           fi
 
-          # ./VERSION is the single source of truth both channels build from. Rejecting a
-          # tag that disagrees is what stops the App Store and Direct builds drifting onto
-          # different numbers, which went unnoticed from 1.0.15 to 1.0.17.
+          # ./VERSION is the single source of truth, so a tag has to agree with it.
           FILE_VERSION="$(tr -d '[:space:]' < VERSION)"
           if [ "$VERSION" != "$FILE_VERSION" ]; then
             echo "::error::Tag says $VERSION but ./VERSION says $FILE_VERSION. Run scripts/set-version.sh $VERSION and commit before tagging."
@@ -264,7 +262,7 @@ jobs:
       # a notarytool connection once hung until the job was cancelled at 45 minutes.
       - name: Notarize App
         timeout-minutes: 30
-        run: scripts/notarize.sh "$EXPORT_PATH/MenuMinesDirect.app" MenuMines
+        run: scripts/notarize.sh "$EXPORT_PATH/MenuMines.app" MenuMines
 
       # ── Create DMG ──
 
@@ -272,7 +270,7 @@ jobs:
         timeout-minutes: 30
         run: |
           mkdir -p "$RUNNER_TEMP/dmg-staging"
-          cp -R "$EXPORT_PATH/MenuMinesDirect.app" "$RUNNER_TEMP/dmg-staging/MenuMines.app"
+          cp -R "$EXPORT_PATH/MenuMines.app" "$RUNNER_TEMP/dmg-staging/MenuMines.app"
           ln -s /Applications "$RUNNER_TEMP/dmg-staging/Applications"
 
           hdiutil create -volname "MenuMines" \
@@ -391,37 +389,31 @@ jobs:
         run: |
           TAG="v${VERSION}-direct"
           cat > "$RUNNER_TEMP/release-notes.md" <<EOF
-          ## MenuMines v$VERSION - Direct Distribution
+          ## MenuMines v$VERSION
 
-          Download the DMG and drag MenuMines to your Applications folder.
-
-          **Note**: This is the direct distribution build with auto-updates.
-          For the App Store version, download from the Mac App Store.
+          Download MenuMines.dmg and drag MenuMines to your Applications folder. It updates itself from then on.
           EOF
 
           # A rerun finds the release already there, and replaces its files.
           if ! gh release view "$TAG" >/dev/null 2>&1; then
             gh release create "$TAG" \
               --target "$GITHUB_SHA" \
-              --title "v$VERSION (Direct Distribution)" \
+              --title "MenuMines $VERSION" \
               --notes-file "$RUNNER_TEMP/release-notes.md"
           fi
           gh release upload "$TAG" --clobber \
             "$VERSIONED_DMG_PATH" "$STABLE_DMG_PATH" "$ZIP_PATH" "$EXPORT_PATH/appcast.xml"
 
-      # Sparkle resolves /releases/latest/download/appcast.xml, and only these releases carry
-      # an appcast.xml, so the Direct channel has to own the "Latest" pointer. Claimed
-      # explicitly because App Store releases publish to the same repo. Needed for builds
-      # already in the wild, which are pinned to the /latest/ feed URL.
-      - name: Mark Direct Release as Latest
+      # The website's download link and the oldest installed copies' update feed both go through
+      # /releases/latest/, and only these releases carry what they need.
+      - name: Mark Release as Latest
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh release edit "v${VERSION}-direct" --latest
 
-      # Also publish the feed at a fixed URL that no other release can take over. Tying the
-      # feed to "Latest" is what silently broke auto-updates for two months when an App Store
-      # release claimed that pointer. Marked as a prerelease so it is excluded from the
-      # "Latest" calculation and cannot cause the same problem in reverse.
+      # Installed copies read the feed here, at a fixed URL that no other release can take over.
+      # Tying the feed to "Latest" is what silently broke auto-updates for two months when another
+      # release claimed that pointer. Marked as a prerelease so that it can't become "Latest" itself.
       - name: Publish Appcast at a Stable URL
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -441,7 +433,7 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
-          name: MenuMines-${{ env.VERSION }}-Direct.xcarchive
+          name: MenuMines-${{ env.VERSION }}.xcarchive
           path: ${{ env.ARCHIVE_PATH }}
           retention-days: 30
 

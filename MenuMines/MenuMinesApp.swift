@@ -4,12 +4,6 @@ import SwiftUI
 @main
 struct MenuMinesApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
-    #if DEBUG
-    private static var isScreenshotExportMode: Bool {
-        ProcessInfo.processInfo.environment["MENUMINES_EXPORT_APP_STORE_SCREENSHOTS"] == "1"
-    }
-    #endif
-
     private static var isRunningTests: Bool {
         ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
     }
@@ -21,25 +15,14 @@ struct MenuMinesApp: App {
     }
 
     init() {
+        // First, because it can bring the player's choice about crash reports with it.
+        if !Self.isRunningTests {
+            AppStoreImport.runOnce()
+        }
         Telemetry.start()
         Self.registerDefaults()
 
-        #if DEBUG
-        if Self.isScreenshotExportMode {
-            Task { @MainActor in
-                do {
-                    try AppStoreScreenshotExporter.exportAll()
-                    NSApplication.shared.terminate(nil)
-                } catch {
-                    fputs("Failed to export App Store screenshots: \(error)\n", stderr)
-                    exit(1)
-                }
-            }
-            return
-        }
-        #endif
-
-        // Hosted tests launch this app, and must not sign in or start syncing.
+        // Hosted tests launch this app, and must not touch a player's data or start syncing.
         guard !Self.isRunningTests else { return }
         AppDelegate.library = GameLibrary.restored()
     }
@@ -91,7 +74,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             library?.session(for: game)?.adoptSyncedCompletion()
         }
         StatsSync.start()
-        Leaderboard.authenticate()
         UpdateManager.start()
 
         let dayWatcher = DayWatcher { [weak library] in library?.dayMayHaveChanged() }

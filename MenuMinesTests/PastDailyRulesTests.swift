@@ -6,19 +6,6 @@ import Testing
 
 @Suite("Past dailies are unranked")
 struct PastDailyUnrankedTests {
-    @Test("A past daily is never submitted to the leaderboard")
-    func testNeverSubmitted() {
-        #expect(!PuzzleType.pastDaily.isRanked)
-
-        // Even a win, and even if the seed were somehow today's.
-        #expect(Leaderboard.submittableSeconds(
-            elapsedTime: 61, puzzleType: .pastDaily, won: true, seed: 2026_11_09, todaySeed: 2026_11_09
-        ) == nil)
-        #expect(Leaderboard.submittableSeconds(
-            elapsedTime: 61, puzzleType: .pastDaily, won: true, seed: 2026_11_08, todaySeed: 2026_11_09
-        ) == nil)
-    }
-
     @Test("Only today's daily is ranked")
     func testOnlyDailyIsRanked() {
         #expect(PuzzleType.daily.isRanked)

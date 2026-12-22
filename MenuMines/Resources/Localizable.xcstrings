@@ -353,17 +353,6 @@
         }
       }
     },
-    "build_channel_app_store" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mac App Store"
-          }
-        }
-      }
-    },
     "build_channel_development" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -371,28 +360,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Development Build"
-          }
-        }
-      }
-    },
-    "build_channel_direct" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Direct Download"
-          }
-        }
-      }
-    },
-    "build_channel_testflight" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "TestFlight Build"
           }
         }
       }
@@ -1163,17 +1130,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Get Current Streak"
-          }
-        }
-      }
-    },
-    "leaderboard_button" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Leaderboard"
           }
         }
       }

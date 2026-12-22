@@ -98,7 +98,7 @@ enum AppWindows {
     static let settingsIdentifier = NSUserInterfaceItemIdentifier("settings")
 
     static func showSettings() {
-        let page = SettingsTabController.openingPage
+        let page = SettingsTabController.lastPage
         show(
             id: settingsIdentifier.rawValue,
             title: page.title,
@@ -360,7 +360,7 @@ enum AppWindows {
     /// this notification, so the check waits a turn, and leaves it out in case it doesn't.
     ///
     /// Every titled window counts, not only the ones built here: hiding the app would also
-    /// take away an update window, a Game Center sign-in or an alert. So does the game panel.
+    /// take away an update window or an alert. So does the game panel.
     /// It's up when a window closes because a past day was picked in it, and hiding the app
     /// would take the panel away with it.
     static func yieldFocusIfNoWindowsRemain(closing: NSWindow? = nil) {

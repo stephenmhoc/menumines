@@ -3,7 +3,7 @@ import Foundation
 /// Distinguishes today's daily puzzle from the other kinds of play.
 enum PuzzleType: String, Codable {
     /// Today's puzzle, played on its day. The only kind that counts toward on-the-day
-    /// completion, daily stats, streaks and the leaderboard.
+    /// completion, daily stats and streaks.
     case daily
     /// A generated board for continuous play once the daily is done.
     case random
@@ -14,7 +14,7 @@ enum PuzzleType: String, Codable {
     /// An earlier day's board, played for the first time after its day has passed.
     ///
     /// Recorded once per day, but in storage of its own (`StatsStore.pastDailyResults`), which
-    /// nothing that computes streaks, daily stats or the leaderboard reads. That is what keeps
+    /// nothing that computes streaks or daily stats reads. That is what keeps
     /// a streak meaning "played on the day": a missed day can be filled in on the calendar,
     /// and it shows there as played later, but it can never join or repair a streak.
     ///
@@ -23,7 +23,7 @@ enum PuzzleType: String, Codable {
     /// don't read.
     case pastDaily
 
-    /// Whether a win here counts on the leaderboard.
+    /// Whether a result here counts toward the streak and daily stats.
     var isRanked: Bool {
         self == .daily
     }
@@ -67,8 +67,8 @@ struct GameResult: Codable, Equatable {
         self.puzzleType = puzzleType
     }
 
-    /// Whether this could be a real day's result. Checked on anything that arrives from iCloud,
-    /// where a damaged value would otherwise be merged and then sent on to every Mac.
+    /// Whether this could be a real day's result. Checked on anything that comes from outside
+    /// this copy of the app, where a damaged value would otherwise be merged and spread.
     var isPlausibleDailyResult: Bool {
         DailyHistory.isDate(dailySeed) && elapsedTime.isFinite && elapsedTime >= 0
     }
