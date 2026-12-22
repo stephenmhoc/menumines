@@ -449,6 +449,9 @@ private struct GameView: View {
             }
             Leaderboard.retryPendingScore()
             isBoardFocused = true
+            // Again once the last game's board has gone, since that can take the focus with it
+            // and leave no key working until a click.
+            giveBoardFocus()
             if session.puzzleType.isPastDay {
                 announceBoard()
             }

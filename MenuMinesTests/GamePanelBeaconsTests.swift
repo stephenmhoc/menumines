@@ -40,7 +40,11 @@ extension GamePanelTests {
         for _ in 0..<20 where (session.selectedRow, session.selectedCol) == (row, col) {
             try await press(Key.right, in: controller)
         }
-        try #require((session.selectedRow, session.selectedCol) != (row, col), "The board never got the keyboard")
+        let responder = controller.panel.firstResponder.map { String(describing: type(of: $0)) } ?? "none"
+        try #require(
+            (session.selectedRow, session.selectedCol) != (row, col),
+            "The board never got the keyboard: it's with \(responder), key: \(controller.panel.isKeyWindow), open: \(controller.isOpen)"
+        )
     }
 
     @Test("A key pressed before the new board is drawn doesn't play in the game just left")
