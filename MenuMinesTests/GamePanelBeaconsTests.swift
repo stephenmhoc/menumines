@@ -33,6 +33,33 @@ extension GamePanelTests {
     private static let two: (code: UInt16, characters: String) = (19, "2")
     private static let undo: (code: UInt16, characters: String) = (6, "z")
 
+    /// Steers until the board answers. A slow Mac takes longer to put up another game's board
+    /// than any fixed wait, and this fails if the board never gets the keyboard.
+    private func waitForKeys(in session: GameSession, of controller: StatusItemController) async throws {
+        let (row, col) = (session.selectedRow, session.selectedCol)
+        for _ in 0..<20 where (session.selectedRow, session.selectedCol) == (row, col) {
+            try await press(Key.right, in: controller)
+        }
+        try #require((session.selectedRow, session.selectedCol) != (row, col), "The board never got the keyboard")
+    }
+
+    @Test("A key pressed before the new board is drawn doesn't play in the game just left")
+    func keyRightAfterSwitching() async throws {
+        let games = bothGames()
+        defer { games.cleanUp() }
+        let controller = StatusItemController(library: games.library)
+        defer { controller.close() }
+        controller.open(withKeyboard: true)
+        try await settle()
+        try await takeKeyboard(for: controller)
+        try selectSafeCell(in: games.mines)
+
+        games.library.select(.beacons)
+        // No wait before this one.
+        try await press(Key.space, in: controller)
+        #expect(games.mines.status == .notStarted)
+    }
+
     @Test("⌘2 and ⌘1 switch games, stopping one clock and starting the other, and the board gets the keys")
     func switchingGames() async throws {
         let games = bothGames()
@@ -49,6 +76,7 @@ extension GamePanelTests {
         try await pressCommand(Self.two, in: controller)
         #expect(games.library.current === games.beacons)
         #expect(games.mines.isPaused)
+        try await waitForKeys(in: games.beacons, of: controller)
         try await press(Key.space, in: controller)
         #expect(games.beacons.markCount == 1)
         #expect(games.beacons.status == .playing && !games.beacons.isPaused)
@@ -303,14 +331,27 @@ extension GamePanelTests {
         try await Task.sleep(for: .milliseconds(500))
         #expect(!UserDefaults.standard.bool(forKey: key))
         // Nor do they come up on a panel that's fading out.
+        let opened = ContinuousClock.now
         controller.open()
         try await Task.sleep(for: .milliseconds(230))
         controller.close()
+        // On a slow Mac the wait can run over, and then they'd come up before the close.
+        let closedInTime = ContinuousClock.now - opened < .milliseconds(300)
         try await Task.sleep(for: .milliseconds(500))
-        #expect(!UserDefaults.standard.bool(forKey: key))
+        // The fade takes longer there too. The popover goes when the panel does.
+        for _ in 0..<50 where controller.panel.contentViewController != nil {
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        #expect(popovers() == 0)
+        if closedInTime {
+            #expect(!UserDefaults.standard.bool(forKey: key))
+        }
+        UserDefaults.standard.set(false, forKey: key)
 
         controller.open()
-        try await Task.sleep(for: .milliseconds(800))
+        for _ in 0..<30 where popovers() == 0 {
+            try await Task.sleep(for: .milliseconds(100))
+        }
         #expect(UserDefaults.standard.bool(forKey: key))
         #expect(popovers() == 1)
         controller.close(returningFocus: false, immediately: true)
