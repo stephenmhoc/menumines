@@ -188,6 +188,8 @@ on the first move that counts, `saveProgress()` after each one and `finish(_:)` 
   turn, or during the closing fade, can't leave a clock wrong. The picker over the board and ⌘1/⌘2 do
   it. The picker and `usesKeyboard` live in `MenuContentView`, outside the `.id`, so they outlast the
   switch, and so does the confirmation's state, because the picker is disabled while a question is up. With one game there's no picker.
+  On macOS 26 the old board can take the keyboard focus with it, so the new one asks again a turn later
+  (`giveBoardFocus`). macOS 27 doesn't show this: only CI does.
 - **Generators are frozen once shipped**, solver included, and use nothing whose results or order the
   system could change (no `shuffled()`, no sets). `BeaconsPuzzleTests` holds them to it.
 
