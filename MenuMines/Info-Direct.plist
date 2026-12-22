@@ -10,11 +10,20 @@
 	<string>$(SENTRY_DSN)</string>
 	<!-- Pinned to the fixed `appcast` release rather than /releases/latest/. The "Latest"
 	     pointer is shared with the App Store release channel, and when an App Store release
-	     took it the feed 404'd and auto-updates broke silently for two months. -->
+	     took it the feed 404'd and auto-updates broke silently for two months.
+
+	     The owner must be the account's current name. -->
 	<key>SUFeedURL</key>
-	<string>https://github.com/smeriwether/menumines/releases/download/appcast/appcast.xml</string>
+	<string>https://github.com/stephenmhoc/menumines/releases/download/appcast/appcast.xml</string>
 	<key>SUPublicEDKey</key>
 	<string>$(SPARKLE_PUBLIC_ED_KEY)</string>
+	<!-- The feed itself has to carry our signature, so whoever serves it can't change the
+	     release notes, hold back an update or point at another file. The release pipelines
+	     sign it, and check that they did, before publishing. -->
+	<key>SURequireSignedFeed</key>
+	<true/>
+	<key>SUVerifyUpdateBeforeExtraction</key>
+	<true/>
 	<key>SUEnableAutomaticChecks</key>
 	<true/>
 	<key>SUAllowsAutomaticUpdates</key>

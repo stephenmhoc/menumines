@@ -38,14 +38,14 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
 
       - name: Verify Checkout
         run: |
           echo "Checked out commit: $(git rev-parse HEAD)"
-          echo "Tag ref: ${{ github.ref }}"
+          echo "Tag ref: $GITHUB_REF"
           git log --oneline -3
 
       - name: Clean All Caches
@@ -86,9 +86,10 @@ jobs:
           DEVELOPER_ID_P12_BASE64: ${{ secrets.DEVELOPER_ID_CERT_BASE64 }}
           DEVELOPER_ID_PASSWORD: ${{ secrets.DEVELOPER_ID_CERT_PASSWORD }}
         run: |
+          # Once it's in the keychain, nothing else in the job needs the file.
           CERTIFICATE_PATH="$RUNNER_TEMP/certificate.p12"
-
-          echo "$DEVELOPER_ID_P12_BASE64" | base64 --decode -o "$CERTIFICATE_PATH"
+          trap 'rm -f "$CERTIFICATE_PATH"' EXIT
+          (umask 077 && echo "$DEVELOPER_ID_P12_BASE64" | base64 --decode > "$CERTIFICATE_PATH")
 
           security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_NAME"
           security set-keychain-settings -lut 21600 "$KEYCHAIN_NAME"
@@ -130,9 +131,10 @@ jobs:
       - name: Set Version Numbers
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION_INPUT: ${{ github.event.inputs.version }}
         run: |
-          if [ -n "${{ github.event.inputs.version }}" ]; then
-            VERSION="${{ github.event.inputs.version }}"
+          if [ -n "$VERSION_INPUT" ]; then
+            VERSION="$VERSION_INPUT"
           else
             VERSION="${GITHUB_REF_NAME#v}"
             VERSION="${VERSION%-direct}"
@@ -169,16 +171,6 @@ jobs:
             -scheme "$SCHEME" \
             -clonedSourcePackagesDirPath "$RUNNER_TEMP/spm-cache"
 
-      # ── Verify Source Before Build ──
-
-      - name: Verify Source Files
-        run: |
-          echo "=== FooterView.swift layout fix ==="
-          grep -n "frame(maxWidth: .infinity)" MenuMines/Views/FooterView.swift || echo "Layout fix not found!"
-          echo ""
-          echo "=== FooterView.swift SPARKLE section ==="
-          grep -A5 -B5 "SPARKLE_ENABLED" MenuMines/Views/FooterView.swift || echo "SPARKLE_ENABLED not found!"
-
       # ── Archive ──
 
       - name: Archive
@@ -187,6 +179,12 @@ jobs:
           SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
           SPARKLE_PUBLIC_ED_KEY: ${{ secrets.SPARKLE_PUBLIC_ED_KEY }}
         run: |
+          # Without it the app would ship unable to check any update, and never get another.
+          if [ -z "$SPARKLE_PUBLIC_ED_KEY" ]; then
+            echo "::error::SPARKLE_PUBLIC_ED_KEY is not set."
+            exit 1
+          fi
+
           # Use explicit derivedDataPath to ensure clean build
           DERIVED_DATA="$RUNNER_TEMP/DerivedData"
           rm -rf "$DERIVED_DATA"
@@ -216,8 +214,8 @@ jobs:
             echo "::warning::SENTRY_AUTH_TOKEN is not set, so this build's dSYMs were not uploaded. Crashes will arrive unsymbolicated."
             exit 0
           fi
-          brew install getsentry/tools/sentry-cli
-          sentry-cli debug-files upload --include-sources "$ARCHIVE_PATH/dSYMs"
+          SENTRY_CLI=$(scripts/install-sentry-cli.sh "$RUNNER_TEMP/sentry-cli")
+          "$SENTRY_CLI" debug-files upload --include-sources "$ARCHIVE_PATH/dSYMs"
 
       # ── Export ──
 
@@ -293,45 +291,45 @@ jobs:
 
       # ── Sign for Sparkle & Generate Appcast ──
 
+      # The private key is only ever on disk inside this step and the one that signs the feed,
+      # so nothing else that runs in the job can read it.
       - name: Sign ZIP for Sparkle
         env:
           SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
         run: |
-          # Write private key to temp file
-          echo "$SPARKLE_PRIVATE_KEY" > "$RUNNER_TEMP/sparkle_private_key"
+          KEY_FILE="$RUNNER_TEMP/sparkle_private_key"
+          trap 'rm -f "$KEY_FILE"' EXIT
+          (umask 077 && echo "$SPARKLE_PRIVATE_KEY" > "$KEY_FILE")
 
-          # Find the sign_update tool from Sparkle package
-          SIGN_UPDATE=$(find "$RUNNER_TEMP/spm-cache" -name "sign_update" -type f | head -1)
+          scripts/check-sparkle-key.swift "$KEY_FILE" "$RUNNER_TEMP/dmg-staging/MenuMines.app"
 
+          # From the Sparkle version the app is built with, which is what knows how to sign feeds.
+          SIGN_UPDATE=$(find "$RUNNER_TEMP/spm-cache" -path '*old_dsa_scripts*' -prune -o -name sign_update -type f -print | head -1)
           if [ -z "$SIGN_UPDATE" ]; then
-            echo "sign_update tool not found in SPM cache, building from source..."
-            git clone --depth 1 --branch 2.5.0 https://github.com/sparkle-project/Sparkle.git "$RUNNER_TEMP/Sparkle"
-            cd "$RUNNER_TEMP/Sparkle"
-            xcodebuild -project Sparkle.xcodeproj \
-              -scheme sign_update \
-              -configuration Release \
-              -derivedDataPath "$RUNNER_TEMP/sparkle-build" \
-              ONLY_ACTIVE_ARCH=NO
-            SIGN_UPDATE="$RUNNER_TEMP/sparkle-build/Build/Products/Release/sign_update"
+            echo "::error::sign_update isn't in the resolved Sparkle package."
+            exit 1
           fi
+          echo "SIGN_UPDATE=$SIGN_UPDATE" >> "$GITHUB_ENV"
 
-          # Sign the ZIP - sign_update outputs: sparkle:edSignature="..." length="..."
-          SIGN_OUTPUT=$("$SIGN_UPDATE" "$GITHUB_WORKSPACE/$ZIP_PATH" \
-            --ed-key-file "$RUNNER_TEMP/sparkle_private_key")
-
-          # Extract just the signature value
+          # sign_update outputs: sparkle:edSignature="..." length="..."
+          SIGN_OUTPUT=$("$SIGN_UPDATE" "$GITHUB_WORKSPACE/$ZIP_PATH" --ed-key-file "$KEY_FILE")
           SIGNATURE=$(echo "$SIGN_OUTPUT" | sed -n 's/.*sparkle:edSignature="\([^"]*\)".*/\1/p')
+          ZIP_SIZE=$(echo "$SIGN_OUTPUT" | sed -n 's/.*length="\([^"]*\)".*/\1/p')
+          if [ -z "$SIGNATURE" ] || [ -z "$ZIP_SIZE" ]; then
+            echo "::error::sign_update didn't return a signature and a length."
+            exit 1
+          fi
           echo "SPARKLE_SIGNATURE=$SIGNATURE" >> "$GITHUB_ENV"
-
-          # Extract length from sign_update output, fall back to stat
-          SIGN_LENGTH=$(echo "$SIGN_OUTPUT" | sed -n 's/.*length="\([^"]*\)".*/\1/p')
-          ZIP_SIZE=${SIGN_LENGTH:-$(stat -f%z "$GITHUB_WORKSPACE/$ZIP_PATH")}
           echo "ZIP_SIZE=$ZIP_SIZE" >> "$GITHUB_ENV"
 
       - name: Generate Appcast
         run: |
           # Use custom release notes or sensible default
           RELEASE_NOTES="${RELEASE_NOTES_HTML:-<h2>MenuMines v$VERSION</h2><p>Bug fixes and improvements.</p>}"
+          # "]]>" would end the CDATA section early and break the feed for everyone.
+          CDATA_END=']]>'
+          CDATA_SPLIT=']]]]><![CDATA[>'
+          RELEASE_NOTES="${RELEASE_NOTES//"$CDATA_END"/$CDATA_SPLIT}"
 
           cat > "$EXPORT_PATH/appcast.xml" <<EOF
           <?xml version="1.0" encoding="utf-8"?>
@@ -357,8 +355,22 @@ jobs:
             </channel>
           </rss>
           EOF
+          xmllint --noout "$EXPORT_PATH/appcast.xml"
         env:
           RELEASE_NOTES_HTML: ${{ github.event.inputs.release_notes }}
+
+      # Installed copies refuse a feed that isn't signed (SURequireSignedFeed). Signing comes
+      # after the last change to the file, and is checked before anything is published.
+      - name: Sign Appcast
+        env:
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+        run: |
+          KEY_FILE="$RUNNER_TEMP/sparkle_private_key"
+          trap 'rm -f "$KEY_FILE"' EXIT
+          (umask 077 && echo "$SPARKLE_PRIVATE_KEY" > "$KEY_FILE")
+
+          "$SIGN_UPDATE" "$EXPORT_PATH/appcast.xml" --ed-key-file "$KEY_FILE"
+          "$SIGN_UPDATE" --verify "$EXPORT_PATH/appcast.xml" --ed-key-file "$KEY_FILE"
 
       # ── Rename DMG for Release ──
 
@@ -371,27 +383,31 @@ jobs:
 
       # ── Create GitHub Release ──
 
+      # The gh CLI rather than a third-party action, which would run with write access to the
+      # repository's releases from a tag its owner can move.
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v1
-        with:
-          name: "v${{ env.VERSION }} (Direct Distribution)"
-          tag_name: "v${{ env.VERSION }}-direct"
-          draft: false
-          prerelease: false
-          files: |
-            ${{ env.VERSIONED_DMG_PATH }}
-            ${{ env.STABLE_DMG_PATH }}
-            ${{ env.ZIP_PATH }}
-            ${{ env.EXPORT_PATH }}/appcast.xml
-          body: |
-            ## MenuMines v${{ env.VERSION }} - Direct Distribution
-
-            Download the DMG and drag MenuMines to your Applications folder.
-
-            **Note**: This is the direct distribution build with auto-updates.
-            For the App Store version, download from the Mac App Store.
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="v${VERSION}-direct"
+          cat > "$RUNNER_TEMP/release-notes.md" <<EOF
+          ## MenuMines v$VERSION - Direct Distribution
+
+          Download the DMG and drag MenuMines to your Applications folder.
+
+          **Note**: This is the direct distribution build with auto-updates.
+          For the App Store version, download from the Mac App Store.
+          EOF
+
+          # A rerun finds the release already there, and replaces its files.
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" \
+              --target "$GITHUB_SHA" \
+              --title "v$VERSION (Direct Distribution)" \
+              --notes-file "$RUNNER_TEMP/release-notes.md"
+          fi
+          gh release upload "$TAG" --clobber \
+            "$VERSIONED_DMG_PATH" "$STABLE_DMG_PATH" "$ZIP_PATH" "$EXPORT_PATH/appcast.xml"
 
       # Sparkle resolves /releases/latest/download/appcast.xml, and only these releases carry
       # an appcast.xml, so the Direct channel has to own the "Latest" pointer. Claimed
@@ -422,7 +438,7 @@ jobs:
       # ── Upload Artifacts ──
 
       - name: Upload Archive Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: MenuMines-${{ env.VERSION }}-Direct.xcarchive
@@ -437,5 +453,3 @@ jobs:
           security delete-keychain "$KEYCHAIN_NAME" 2>/dev/null || true
           rm -f "$RUNNER_TEMP/certificate.p12"
           rm -f "$RUNNER_TEMP/sparkle_private_key"
-          rm -rf "$RUNNER_TEMP/Sparkle"
-          rm -rf "$RUNNER_TEMP/sparkle-build"
