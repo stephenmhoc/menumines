@@ -12,7 +12,7 @@ enum StatusIconImage {
     static let badgeMargin: CGFloat = 1.5
     /// Room around the glyph for the badge to sit on its corner.
     static let inset: CGFloat = 1.5
-    /// The dot on the top corner that says an update is waiting (direct build only).
+    /// The dot on the top corner that says an update is waiting (released builds only).
     static let updateDotDiameter: CGFloat = 5
 
     /// The icon for a state, or nil if a symbol is missing.

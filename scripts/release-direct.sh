@@ -2,11 +2,11 @@
 set -euo pipefail
 
 # ══════════════════════════════════════════════════════════════════════════════
-# MenuMines Direct Distribution Release Script
+# MenuMines Release Script
 # ══════════════════════════════════════════════════════════════════════════════
 #
-# This script builds, signs, notarizes, and releases MenuMines for direct
-# distribution (non-App Store) with Sparkle auto-updates.
+# This script builds, signs, notarizes, and releases MenuMines with Sparkle auto-updates.
+# It does by hand what .github/workflows/release-direct.yml does.
 #
 # Prerequisites:
 #   - Xcode 26+ installed (the macOS 26 SDK gives the app the current window chrome)
@@ -41,8 +41,8 @@ BLUE='\033[0;34m'
 NC='\033[0m' # No Color
 
 # Configuration
-SCHEME="MenuMines-Direct"
-CONFIGURATION="Release-Direct"
+SCHEME="MenuMines"
+CONFIGURATION="Release"
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BUILD_DIR="$PROJECT_DIR/build"
 ARCHIVE_PATH="$BUILD_DIR/MenuMines.xcarchive"
@@ -121,7 +121,7 @@ if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
     exit 1
 fi
 
-# Both release workflows check this too: it's what keeps the two channels on one number.
+# The release workflow checks this too.
 FILE_VERSION="$(tr -d '[:space:]' < "$PROJECT_DIR/VERSION")"
 if [[ "$VERSION" != "$FILE_VERSION" ]]; then
     log_error "./VERSION says $FILE_VERSION, not $VERSION. Run scripts/set-version.sh $VERSION and commit first."
@@ -299,7 +299,7 @@ log_info "Archive exported to $EXPORT_PATH"
 
 log_step "Notarizing app"
 
-APP_PATH="$EXPORT_PATH/MenuMinesDirect.app"
+APP_PATH="$EXPORT_PATH/MenuMines.app"
 
 if [[ ! -d "$APP_PATH" ]]; then
     log_error "App not found at $APP_PATH"
@@ -324,7 +324,7 @@ DMG_PATH="$BUILD_DIR/MenuMines-$VERSION.dmg"
 rm -rf "$DMG_STAGING"
 mkdir -p "$DMG_STAGING"
 
-# Copy app (rename to MenuMines.app for cleaner user experience)
+# Copy app
 cp -R "$APP_PATH" "$DMG_STAGING/MenuMines.app"
 
 # Create Applications symlink
@@ -464,16 +464,13 @@ fi
 log_step "Creating GitHub release"
 
 TAG_NAME="v$VERSION-direct"
-RELEASE_NAME="v$VERSION (Direct Distribution)"
+RELEASE_NAME="MenuMines $VERSION"
 
 # Build release notes
 RELEASE_BODY=$(cat <<EOF
-## MenuMines v$VERSION - Direct Distribution
+## MenuMines v$VERSION
 
-Download the DMG and drag MenuMines to your Applications folder.
-
-**Note**: This is the direct distribution build with auto-updates.
-For the App Store version, download from the Mac App Store.
+Download MenuMines.dmg and drag MenuMines to your Applications folder. It updates itself from then on.
 
 ---
 Built on $(date '+%Y-%m-%d %H:%M:%S')

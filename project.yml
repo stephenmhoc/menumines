@@ -2,7 +2,6 @@ name: MenuMines
 configs:
   Debug: debug
   Release: release
-  Release-Direct: release
 options:
   deploymentTarget:
     macOS: "14.0"
@@ -45,75 +44,43 @@ settingGroups:
       - "@executable_path/../Frameworks"
     SWIFT_EMIT_LOC_STRINGS: true
   # Every local build gets its own identity, icon and preferences, so it can never touch the
-  # installed app's streak, and has no iCloud, Game Center or Sparkle, so it can't reach a
-  # player's real records either. Tests are hosted by this build for the same reason.
+  # installed app's streak, and has no iCloud or Sparkle, so it can't reach a player's real
+  # records either. Tests are hosted by this build for the same reason.
   dev:
     ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon-Dev
-    CODE_SIGN_ENTITLEMENTS: MenuMines/MenuMines-Dev.entitlements
-    DEVELOPMENT_TEAM: 8G4H6268W7
-    INFOPLIST_FILE: MenuMines/Info.plist
     INFOPLIST_KEY_CFBundleDisplayName: MenuMines Dev
     PRODUCT_BUNDLE_IDENTIFIER: com.merimerimeri.MenuMines.dev
     SENTRY_DSN: ""
 targets:
-  # The App Store build.
+  # Not sandboxed: Sparkle's installer can't work through it.
   MenuMines:
     type: application
     platform: macOS
-    sources: &appSources
+    sources:
       - path: MenuMines
         excludes:
-          - "Info*.plist"
-          - "*.entitlements"
-    dependencies:
-      - package: Sentry
-    settings:
-      groups: [app]
-      base:
-        CODE_SIGN_ENTITLEMENTS: MenuMines/MenuMines.entitlements
-        DEVELOPMENT_TEAM: 8G4H6268W7
-        INFOPLIST_FILE: MenuMines/Info.plist
-        PRODUCT_BUNDLE_IDENTIFIER: com.merimerimeri.MenuMines
-        PRODUCT_NAME: $(TARGET_NAME)
-        SENTRY_DSN: ""
-      configs:
-        Debug:
-          groups: [dev]
-        Release:
-          SWIFT_ACTIVE_COMPILATION_CONDITIONS: ICLOUD_SYNC_ENABLED GAME_CENTER_ENABLED $(inherited)
-        Release-Direct:
-          CODE_SIGN_IDENTITY: Apple Development
-          PROVISIONING_PROFILE_SPECIFIER: ""
-          PRODUCT_NAME: MenuMines
-          SWIFT_ACTIVE_COMPILATION_CONDITIONS: ICLOUD_SYNC_ENABLED GAME_CENTER_ENABLED $(inherited)
-  # The download with Sparkle. Not sandboxed: Sparkle's installer can't work through it.
-  MenuMinesDirect:
-    type: application
-    platform: macOS
-    sources: *appSources
+          - "Info.plist"
     dependencies:
       - package: Sentry
       - package: Sparkle
     settings:
       groups: [app]
       base:
-        CODE_SIGN_ENTITLEMENTS: MenuMines/MenuMines-Direct.entitlements
         CODE_SIGN_IDENTITY: Apple Development
         DEVELOPMENT_TEAM: 8G4H6268W7
-        INFOPLIST_FILE: MenuMines/Info-Direct.plist
+        INFOPLIST_FILE: MenuMines/Info.plist
         PRODUCT_BUNDLE_IDENTIFIER: com.merimerimeri.MenuMines
-        PRODUCT_NAME: MenuMinesDirect
-        PROVISIONING_PROFILE_SPECIFIER: ""
+        PRODUCT_NAME: $(TARGET_NAME)
+        # The release passes the real ones in.
         SENTRY_DSN: $(SENTRY_DSN)
         SPARKLE_PUBLIC_ED_KEY: $(SPARKLE_PUBLIC_ED_KEY)
       configs:
         Debug:
           groups: [dev]
         Release:
-          SWIFT_ACTIVE_COMPILATION_CONDITIONS: SPARKLE_ENABLED $(inherited)
-        Release-Direct:
-          DEVELOPMENT_TEAM: ""
-          PRODUCT_NAME: $(TARGET_NAME)
+          # What the program inside the app was called when there were two builds. A player's
+          # "Launch at login" may be recorded by it, so it stays.
+          EXECUTABLE_NAME: MenuMinesDirect
           SWIFT_ACTIVE_COMPILATION_CONDITIONS: SPARKLE_ENABLED $(inherited)
   MenuMinesTests:
     type: bundle.unit-test
@@ -145,13 +112,3 @@ schemes:
           parallelizable: false
     archive:
       config: Release
-  # Run uses Debug so that running this scheme can't touch the installed app. Tests live on the
-  # MenuMines scheme, because they're hosted by that target and say nothing about this build.
-  MenuMines-Direct:
-    build:
-      targets:
-        MenuMinesDirect: all
-    run:
-      config: Debug
-    archive:
-      config: Release-Direct

@@ -35,7 +35,7 @@ extension GamePanelTests {
         #expect(texts.contains { $0.contains(version) })
         #expect(texts.contains(copyright))
         #expect(texts.contains { $0.contains(String(localized: "about_support_email")) })
-        #expect(texts.contains { $0.contains(BuildChannel.current.displayName) })
+        #expect(texts.contains { $0.contains(String(localized: "build_channel_development")) })
         #expect(!panel.styleMask.contains(.miniaturizable))
         panel.close()
         try await settle()

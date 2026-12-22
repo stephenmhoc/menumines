@@ -242,6 +242,12 @@ final class StatsStore {
         StatsSync.publishReset(of: game, at: date)
     }
 
+    /// Lets results from before the last reset in again.
+    func forgetReset() {
+        resetAt = nil
+        UserDefaults.standard.removeObject(forKey: resetAtKey)
+    }
+
     /// Applies a reset made on another Mac.
     /// - Returns: Whether anything local changed.
     @MainActor
@@ -365,6 +371,19 @@ final class StatsStore {
             record.complete(with: stats)
         }
         return true
+    }
+
+    /// Adds random games played in another copy of the app on this Mac.
+    @MainActor
+    func add(randomResults incoming: [GameResult]) {
+        let new = incoming.filter { result in
+            result.puzzleType == .random && result.elapsedTime.isFinite && result.elapsedTime >= 0
+                && !results.contains(result)
+        }
+        guard !new.isEmpty else { return }
+
+        results = (results + new).sorted { $0.completedAt > $1.completedAt }
+        saveResults()
     }
 
     /// Picks between two results for one day, the same way on every Mac.

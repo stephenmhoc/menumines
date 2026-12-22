@@ -1,5 +1,4 @@
 import Foundation
-import Security
 
 #if SPARKLE_ENABLED
 import AppKit
@@ -7,95 +6,9 @@ import Combine
 import Sparkle
 #endif
 
-/// Which distribution channel this copy of the app came from.
-///
-/// Worth surfacing because the builds are otherwise indistinguishable: a TestFlight build and
-/// a released App Store build carry the same name, icon and version, but only one of them is
-/// what customers are running.
-enum BuildChannel {
-    case development
-    case direct
-    case testFlight
-    case appStore
-
-    var displayName: String {
-        switch self {
-        case .development:
-            return String(localized: "build_channel_development")
-        case .direct:
-            return String(localized: "build_channel_direct")
-        case .testFlight:
-            return String(localized: "build_channel_testflight")
-        case .appStore:
-            return String(localized: "build_channel_app_store")
-        }
-    }
-
-    /// Whether this build is a pre-release one that should be called out prominently.
-    var isPreRelease: Bool {
-        self == .development || self == .testFlight
-    }
-
-    static var current: BuildChannel {
-        resolveBuildChannel(
-            isSparkleBuild: UpdateManager.isUpdateSupported,
-            hasStoreReceipt: Bundle.main.hasMacAppStoreReceipt,
-            isTestFlightSigned: Bundle.main.isTestFlightSigned
-        )
-    }
-}
-
-/// Resolves the build channel from the facts that distinguish the builds.
-///
-/// Only a store-delivered copy carries a receipt, which separates the two store channels
-/// from everything else; the signing certificate then separates TestFlight from the App
-/// Store. Anything with no receipt was not installed from a store at all.
-func resolveBuildChannel(isSparkleBuild: Bool, hasStoreReceipt: Bool, isTestFlightSigned: Bool) -> BuildChannel {
-    if isSparkleBuild { return .direct }
-    guard hasStoreReceipt else { return .development }
-    return isTestFlightSigned ? .testFlight : .appStore
-}
-
-extension Bundle {
-    /// Whether a Mac App Store receipt is present, meaning a store delivered this copy.
-    var hasMacAppStoreReceipt: Bool {
-        let receipt = bundleURL.appending(path: "Contents/_MASReceipt/receipt")
-        return FileManager.default.fileExists(atPath: receipt.path)
-    }
-
-    /// Whether Apple re-signed this copy for TestFlight.
-    ///
-    /// The iOS trick of looking for a receipt named `sandboxReceipt` does not work here: on
-    /// macOS the receipt is called the same thing in every environment. TestFlight builds are
-    /// instead distinguished by a marker OID that only Apple's TestFlight distribution
-    /// certificate carries.
-    var isTestFlightSigned: Bool {
-        let testFlightMarkerOID = "1.2.840.113635.100.6.1.25.1"
-        return satisfiesCodeRequirement(
-            "anchor apple generic and certificate leaf[field.\(testFlightMarkerOID)]"
-        )
-    }
-
-    private func satisfiesCodeRequirement(_ requirementString: String) -> Bool {
-        var staticCode: SecStaticCode?
-        guard SecStaticCodeCreateWithPath(bundleURL as CFURL, [], &staticCode) == errSecSuccess,
-              let staticCode else {
-            return false
-        }
-
-        var requirement: SecRequirement?
-        guard SecRequirementCreateWithString(requirementString as CFString, [], &requirement) == errSecSuccess,
-              let requirement else {
-            return false
-        }
-
-        return SecStaticCodeCheckValidity(staticCode, [], requirement) == errSecSuccess
-    }
-}
-
-/// Manages application updates for direct distribution builds.
-/// Other builds update through the App Store, so there `start()` does nothing and the rest
-/// isn't compiled: every other caller is inside `#if SPARKLE_ENABLED`.
+/// Manages updates through Sparkle, in released builds.
+/// A local build doesn't update, so there `start()` does nothing and the rest isn't compiled:
+/// every other caller is inside `#if SPARKLE_ENABLED`.
 ///
 /// MenuMines lives in the menu bar, so an update found on the schedule never puts a window
 /// in front of whatever the player is doing. It's marked on the menu bar icon and in the
@@ -204,11 +117,10 @@ enum UpdateManager {
     #else
     static func start() {}
 
-    /// Updates come from the App Store, which marks them itself.
     static var isUpdatePending: Bool { false }
     #endif
 
-    /// Returns true if this build supports updates (direct distribution only).
+    /// Whether this build updates itself. Released ones do.
     nonisolated static var isUpdateSupported: Bool {
         #if SPARKLE_ENABLED
         return true

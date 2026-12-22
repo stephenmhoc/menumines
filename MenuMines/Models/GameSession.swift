@@ -487,8 +487,7 @@ class GameSession {
     /// Shows a result from another Mac, if today's board hasn't been started here.
     ///
     /// A game already under way carries on, because taking it away mid-move would be worse.
-    /// Its result can't change anything: the first result for a day stands, and it isn't
-    /// submitted to the leaderboard a second time.
+    /// Its result can't change anything: the first result for a day stands.
     func adoptSyncedCompletion() {
         // The result can arrive before this Mac has noticed the day it's for.
         dayMayHaveChanged()
@@ -638,9 +637,8 @@ class GameSession {
         }
     }
 
-    /// Records the result, and submits a daily time if this is the day's first result. If
-    /// another Mac already finished today, this game doesn't count and has nothing to submit.
-    /// A past daily is recorded apart from on-the-day results, and never submitted.
+    /// Records the result. If another Mac already finished today, this game doesn't count.
+    /// A past daily is recorded apart from on-the-day results.
     ///
     /// Done at once, not on a later turn: the day is already marked as finished, so quitting
     /// in between would lose the result for good, and the streak with it.
@@ -679,13 +677,6 @@ class GameSession {
         if result.dailySeed == seedFromDate(Date()) {
             outcome?.streak = store.currentStreak
         }
-        Leaderboard.submitDailyTime(
-            game: game,
-            elapsedTime: result.elapsedTime,
-            puzzleType: result.puzzleType,
-            won: result.won,
-            seed: result.dailySeed
-        )
     }
 
     /// Handles game completion (win or loss).

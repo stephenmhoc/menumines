@@ -55,7 +55,7 @@ extension GamePanelTests {
     }
 
     private func checkWindowSizes() async throws {
-        let page = SettingsTabController.openingPage
+        let page = SettingsTabController.lastPage
         let settings = try await openedSettingsSize()
         #expect(settings.width >= SettingsView.Layout.minimumSize.width)
         #expect(settings.height >= SettingsView.Layout.minimumSize.height, "Settings is \(settings.height)pt tall")

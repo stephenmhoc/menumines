@@ -54,15 +54,6 @@ enum GameKind: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    /// The Game Center leaderboard for the daily's time, for a game that has one. It's a
-    /// recurring one set up in App Store Connect, and resets at 00:00 UTC, with the puzzle.
-    var leaderboardID: String? {
-        switch self {
-        case .minesweeper: "com.merimerimeri.MenuMines.daily.time"
-        case .beacons: nil
-        }
-    }
-
     /// What this game's saved games are made of.
     var snapshotType: any SessionSnapshot.Type {
         switch self {

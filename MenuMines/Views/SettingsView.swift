@@ -11,25 +11,6 @@ enum SettingsPage: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
-    /// The pages this build has something to show on. Advanced holds crash reporting, updates
-    /// and the build channel, and a build can have none of them.
-    static var available: [SettingsPage] {
-        allCases.filter(\.isAvailable)
-    }
-
-    var isAvailable: Bool {
-        switch self {
-        case .general, .game, .appearance:
-            return true
-        case .advanced:
-            #if SPARKLE_ENABLED
-            return true
-            #else
-            return Telemetry.isAvailable || BuildChannel.current.isPreRelease
-            #endif
-        }
-    }
-
     /// The tab's label, and the window's title while the page is up.
     var title: String {
         switch self {
@@ -200,10 +181,10 @@ struct SettingsView: View {
 
         // Only a build that isn't what customers run says what it is. A released copy's
         // version is in About.
-        if channel.isPreRelease {
+        if !UpdateManager.isUpdateSupported {
             Section {
                 LabeledContent(String(localized: "build_info_channel")) {
-                    Text(channel.displayName)
+                    Text(String(localized: "build_channel_development"))
                         .fontWeight(.semibold)
                         .foregroundStyle(Color.orange)
                 }
@@ -220,10 +201,6 @@ struct SettingsView: View {
     private func sectionHeader(_ key: String.LocalizationValue) -> some View {
         Text(String(localized: key))
             .accessibilityAddTraits(.isHeader)
-    }
-
-    private var channel: BuildChannel {
-        BuildChannel.current
     }
 
     private var buildFooter: String {

@@ -140,9 +140,8 @@ struct DailyResultsCloud {
 /// back to, and losing them to a new machine or a reinstall is the worst possible time to
 /// lose them. Backed by `NSUbiquitousKeyValueStore`, which needs no CloudKit container.
 ///
-/// Connected only in the App Store build. Key-value storage requires an entitlement the
-/// direct-distribution build cannot carry without an embedded provisioning profile, and
-/// Apple restricts the store to App Store distribution regardless.
+/// Connected only where `ICLOUD_SYNC_ENABLED` is set. The entitlement it needs is a restricted
+/// one: macOS won't launch a build that has it without an embedded provisioning profile.
 @MainActor
 enum StatsSync {
     /// Called with the game when another Mac's results change something here.

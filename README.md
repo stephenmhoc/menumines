@@ -41,97 +41,45 @@ Build products are generated in Xcode DerivedData (default) unless you override 
 
 ## Distribution
 
-MenuMines supports two distribution channels with separate builds:
+MenuMines is a direct download, signed with a Developer ID and notarized by Apple, and updates itself
+through Sparkle. (It was on the Mac App Store until December 2026.)
 
-| Channel | Target | Update Mechanism | Signing |
-|---------|--------|------------------|---------|
-| App Store | MenuMines | App Store | Apple Distribution |
-| Direct | MenuMinesDirect | Sparkle | Developer ID |
+### Releasing
 
-### Versioning
-
-The `VERSION` file at the repo root is the single source of truth. Both pipelines read it and
-**refuse to build a tag that disagrees with it**, which is what keeps the two channels on the
-same number — they previously drifted from 1.0.15 to 1.0.17 without anyone noticing.
-
-Bump it with the script, which also keeps `MARKETING_VERSION` in the Xcode project in step so
-local builds report the same version a release would:
+The `VERSION` file at the repo root is the single source of truth, and the release refuses to build a
+tag that disagrees with it. Set it with the script, which keeps the Xcode project in step, commit and
+push to `main`, wait for CI, then tag:
 
 ```bash
-scripts/set-version.sh 1.0.19
+scripts/set-version.sh 1.2.3
+git commit -am "Bump version to 1.2.3" && git push
+git tag v1.2.3-direct && git push origin v1.2.3-direct
 ```
 
-Then commit before tagging. CI fails if `VERSION` and the project file disagree.
-
-### App Store Release
-
-Triggered by pushing a `v*` tag matching `VERSION`:
+For release notes of its own, start the workflow by hand instead of pushing the tag, and it makes the
+tag itself:
 
 ```bash
-git tag v1.0.19 && git push origin v1.0.19
-```
-
-The `release.yml` workflow runs tests, creates temporary App Store signing assets through the
-App Store Connect API, archives, exports a signed `.pkg`, uploads it to App Store
-Connect/TestFlight along with debug symbols to Sentry, and publishes a GitHub Release.
-
-The `.pkg` is deliberately **not** attached to that release. It is signed for submission and
-is not notarized, so Gatekeeper quarantines it as malware for anyone who downloads it; it is
-available as a workflow artifact instead. The release is also created with `--latest=false`,
-because the `Latest` pointer belongs to the Direct channel (see below).
-
-You can also run the workflow manually from GitHub Actions and provide a version number.
-
-### Direct Distribution Release
-
-Triggered by pushing a `v*-direct` tag whose version matches `VERSION`:
-
-```bash
-git tag v1.0.19-direct && git push origin v1.0.19-direct
+gh workflow run release-direct.yml --ref main -f version=1.2.3 -f release_notes="<h2>…</h2>"
 ```
 
 The `release-direct.yml` workflow:
-1. Builds with `Release-Direct` configuration
-2. Signs with Developer ID certificate
-3. Notarizes with Apple
-4. Creates a signed DMG
-5. Signs the release for Sparkle auto-updates
-6. Generates `appcast.xml`
-7. Creates a GitHub Release with DMG and appcast
-8. Publishes `appcast.xml` to the fixed `appcast` release, which is what `SUFeedURL` points at
+1. Builds the `Release` configuration and signs it with the Developer ID certificate
+2. Notarizes the app with Apple, then a DMG of it
+3. Makes a ZIP for Sparkle and signs it
+4. Generates `appcast.xml`, signs it and checks the signature
+5. Creates a GitHub Release with the DMG, ZIP and appcast, and marks it `Latest`, which is where the
+   website's download link points
+6. Publishes `appcast.xml` to the fixed `appcast` release, which is what `SUFeedURL` points at and
+   what offers the update to everyone
 
-The feed lives at a fixed URL rather than `/releases/latest/download/`. That pointer is shared
-with the App Store channel, and when an App Store release claimed it the feed 404'd and
-auto-updates broke silently for two months. The workflow still marks the Direct release as
-`Latest` for builds already in the wild that are pinned to the old URL.
+The feed has a fixed URL because `Latest` can move: another release once claimed it, the feed 404'd and
+auto-updates broke silently for two months. Tags still end in `-direct` because the App Store releases
+had the plain ones.
 
-### Direct Release Lessons (Sparkle + Notarization)
-
-A few hard-won constraints to keep in mind when shipping outside the App Store:
-
-- **Treat “Direct” as a separate product**: keep a distinct target/build config (and often bundle ID) so entitlements, signing, and update behavior don’t accidentally affect the App Store build.
-- **Sign *everything* inside the app bundle**: the main app, frameworks, login items/helpers, and any embedded tools all need consistent Developer ID signing.
-- **Notarization is a pipeline, not a checkbox**: common failures come from missing hardened runtime, incorrect entitlements, unsigned nested binaries, or packaging the wrong artifact.
-- **DMG matters**: users experience the DMG first. Make sure the DMG is **signed**, **notarized**, and (ideally) **stapled** so Gatekeeper behaves nicely offline.
-- **Sparkle updates require a stable feed + signing key hygiene**:
-  - keep the **appcast URL stable** and versioned entries correct
-  - keep the **Sparkle private key private** (rotate if ever exposed)
-- **Versioning must be consistent**: ensure the version/build numbers Sparkle reads match what you publish in releases/appcast.
+`scripts/release-direct.sh` does the same from a Mac that has the certificate and keys.
 
 ### Required GitHub Secrets
-
-#### App Store (release.yml)
-
-| Secret | Description |
-|--------|-------------|
-| `ASC_API_KEY_P8_BASE64` | Base64-encoded App Store Connect API key (.p8) |
-| `ASC_KEY_ID` | App Store Connect API key ID |
-| `ASC_ISSUER_ID` | App Store Connect API issuer ID |
-| `SENTRY_DSN` | Optional: Sentry DSN for error tracking |
-
-Run `ruby Tools/app_store_connect_signing.rb create-certs` once to create durable signing certificates. It stores `APPLE_DISTRIBUTION_CERT_*` and `MAC_INSTALLER_CERT_*` (`_ID`, `_BASE64`, `_PASSWORD`, `_SHA1`) straight in GitHub Secrets, and needs `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_API_KEY_PATH` in the environment. Run it again when they near expiry. Without them, each release makes a new certificate pair until Apple's certificate limit stops it, because certificates can't be revoked while TestFlight builds need them.
-
-#### Direct Distribution (release-direct.yml)
 
 | Secret | Description |
 |--------|-------------|
@@ -143,6 +91,7 @@ Run `ruby Tools/app_store_connect_signing.rb create-certs` once to create durabl
 | `SPARKLE_PRIVATE_KEY` | Sparkle Ed25519 private key |
 | `SPARKLE_PUBLIC_ED_KEY` | Sparkle Ed25519 public key |
 | `SENTRY_DSN` | Optional: Sentry DSN for error tracking |
+| `SENTRY_AUTH_TOKEN` | Optional: uploads debug symbols, so crash reports are readable |
 
 ### Generating Sparkle Keys
 
@@ -150,7 +99,7 @@ After adding the Sparkle package, build the project to generate the key tool:
 
 ```bash
 # Build to fetch Sparkle package
-xcodebuild -scheme MenuMines-Direct -configuration Release-Direct
+xcodebuild -scheme MenuMines -configuration Release
 
 # Find and run the key generator
 ./DerivedData/MenuMines-*/SourcePackages/artifacts/sparkle/Sparkle/bin/generate_keys
@@ -164,7 +113,7 @@ Add both keys to GitHub Secrets as described above.
 
 ## Development
 
-`project.yml` generates the Xcode project: edit it, then run `xcodegen generate`. Debug builds use the `com.merimerimeri.MenuMines.dev` identity and a separate icon, so they run alongside a real install without sharing its data. `scripts/test.sh` runs the tests and builds both shipping configurations.
+`project.yml` generates the Xcode project: edit it, then run `xcodegen generate`. Debug builds use the `com.merimerimeri.MenuMines.dev` identity and a separate icon, so they run alongside a real install without sharing its data. `scripts/test.sh` runs the tests and builds the released configuration.
 
 ## How to Play
 

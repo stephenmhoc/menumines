@@ -226,7 +226,7 @@ extension GamePanelTests {
         defer { cleanup() }
 
         let opens: [(() -> Void, String)] = [
-            (AppWindows.showSettings, SettingsTabController.openingPage.title),
+            (AppWindows.showSettings, SettingsTabController.lastPage.title),
             // The standard About panel has no title of its own.
             (AboutWindow.show, ""),
             ({ AppWindows.showStats(gameState: todaysDaily()) }, String(localized: "stats_window_title"))
