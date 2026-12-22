@@ -53,7 +53,7 @@ class GameSession {
     /// Timer for tracking elapsed game time.
     private let gameTimer = GameTimer()
     /// Handles VoiceOver announcements with debouncing.
-    private let announcer = AccessibilityAnnouncer()
+    let announcer = AccessibilityAnnouncer()
 
     private var savedGames: any SessionSnapshot.Type { game.snapshotType }
 
@@ -126,6 +126,10 @@ class GameSession {
     /// Whether there's a move to take back. Not every game lets one be.
     var canUndo: Bool { false }
     func undo() {}
+
+    /// Whether there are marks to take off all at once, with the game going on.
+    var canClearBoard: Bool { false }
+    func clearBoard() {}
 
     /// Whether the player can give up and see the solution, in a game that offers it.
     var canShowSolution: Bool { false }

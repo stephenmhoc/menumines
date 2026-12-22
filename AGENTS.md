@@ -79,7 +79,8 @@ MenuMines/
 │   ├── FooterView.swift        # Share, flag mode, controls help and the gear menu
 │   ├── FooterIconButtons.swift # The footer's hover-backed icon button and toggle styles
 │   ├── GameBoardView.swift     # Minesweeper's 9x9 grid of cells
-│   ├── BeaconsBoardView.swift  # Beacons' grid: regions, borders, marks, and the mouse, drags included
+│   ├── BeaconsBoardView.swift  # Beacons' grid: region tiles, marks, and the mouse, drags included
+│   ├── BeaconsRegionShape.swift # One region's rounded outline
 │   ├── HeaderView.swift        # Timer, flag count, reset
 │   ├── OutcomeBanner.swift     # Says it over the board for a few seconds
 │   ├── MenuContentView.swift   # Game panel content for the current game: picker, keyboard handling, confirmations
@@ -96,7 +97,8 @@ MenuMinesTests/                 # XCTest and Swift Testing suites, hosted by the
 ├── AppStoreImportTests.swift   # What comes over from the App Store version, and what doesn't
 ├── AuditRegressionTests.swift  # Daily lifecycle, timer, iCloud sync, sharing, puzzle day
 ├── BeaconsPuzzleTests.swift    # The generator: sound, unbiased by number, and frozen; the board's rules
-├── BeaconsSessionTests.swift   # Beacons' moves, undo, results and restoring; GameLibrary
+├── BeaconsRegionShapeTests.swift # Outlines hold their own cells and no others
+├── BeaconsSessionTests.swift   # Beacons' moves, undo, clearing, results and restoring; GameLibrary
 ├── GamePanelBeaconsTests.swift # The panel suite: switching games, Beacons by key and mouse
 ├── GameStorageTests.swift      # Each game's keys are its own, and Minesweeper's never change
 ├── MinesweeperShorthand.swift  # `GameState` and other single-game names older tests use
@@ -189,11 +191,13 @@ on the first move that counts, `saveProgress()` after each one and `finish(_:)` 
   system could change (no `shuffled()`, no sets). `BeaconsPuzzleTests` holds them to it.
 
 **Beacons:** a click places a beacon, a right-click or F rules a cell out, a drag rules out many (or
-clears them, begun on a ruled-out cell) as one step, and ⌘Z or the footer's button undoes. A click that slips a few
+clears them, begun on a ruled-out cell) as one step, and ⌘Z or the footer's button undoes.
+⌘⌫, the eraser or the gear menu's Clear Board takes every mark off as one step to undo, so it never asks. It isn't a reset: the clock runs on. A click that slips a few
 points is still a click, and one let go off the board is called off. In both games a button still held as the panel
 closes, or as a question comes up, plays nothing after it (`GameView.play`). The rules pop up on the first visit only. Cells a beacon rules out get a small cross by themselves. A clash is shown (by the rules only, never by
-the solution) with a badge as well as by position, and regions have borders and numbers for VoiceOver as
-well as colors. Regions are numbered in reading order: numbered any other way, the color can give the
+the solution) with a badge as well as by position, and regions have outlines and numbers for VoiceOver as
+well as colors. Cells are rounded tiles like Minesweeper's, and each region is one rounded shape around its
+tiles (`BeaconsRegionShape`), with the plate showing between regions. Regions are numbered in reading order: numbered any other way, the color can give the
 beacon away. The generator turns or mirrors each puzzle at random, so no corner is favored, and allows at
 most two two-cell regions. Nothing loses it but Show Solution, always confirmed, which counts as a loss. It's also how
 an unfinishable daily is got out of the way, since one under way is carried over until it's done. The

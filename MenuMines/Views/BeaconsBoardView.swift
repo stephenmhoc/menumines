@@ -1,9 +1,9 @@
 import AppKit
 import SwiftUI
 
-/// The Beacons grid: colored regions with heavy lines between them, and the player's marks.
+/// The Beacons grid: colored regions, each outlined and set apart, and the player's marks.
 ///
-/// Nothing here is said by color alone. Regions have borders, a beacon that breaks a rule has a
+/// Nothing here is said by color alone. Regions have outlines, a beacon that breaks a rule has a
 /// warning badge, and VoiceOver gets each cell's region by number.
 struct BeaconsBoardView: View {
     let board: BeaconsBoard
@@ -27,6 +27,11 @@ struct BeaconsBoardView: View {
     let onAccessibilityFocus: (Int, Int) -> Void
 
     @State private var hovered: BoardMouseView.Cell?
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    /// How far a tile sits inside its cell. Half of Minesweeper's gap and a little: here the wider
+    /// gaps are between regions.
+    static let tileInset: CGFloat = 0.6
 
     private var isPlayable: Bool { !gameStatus.isFinished }
 
@@ -41,7 +46,8 @@ struct BeaconsBoardView: View {
                 }
             }
         }
-        .overlay { RegionBorders(regions: board.puzzle.regions).allowsHitTesting(false).accessibilityHidden(true) }
+        .background { hoverTint }
+        .background { RegionTiles(regions: board.puzzle.regions).accessibilityHidden(true) }
         .overlay { selectionRing }
         .overlay {
             BoardMouse(
@@ -68,7 +74,6 @@ struct BeaconsBoardView: View {
             mark: board.mark(row: row, col: col),
             isRuledOutByBeacon: isRuledOutByBeacon,
             gameStatus: gameStatus,
-            isHovered: isPlayable && hovered == BoardMouseView.Cell(row: row, col: col),
             isMarkingMode: isMarkingMode,
             row: row,
             col: col,
@@ -86,16 +91,38 @@ struct BeaconsBoardView: View {
         if let cell { onHover(cell.row, cell.col, true) }
     }
 
+    /// Darkens the tile under the pointer, within its region's outline.
+    private var hoverTint: some View {
+        BoardPaletteReader { palette in
+            if isPlayable, let hovered {
+                let regions = board.puzzle.regions
+                CellTiles(cornerRadius: palette.coveredCornerRadius) { $0 == hovered.row * BeaconsBoard.size + hovered.col }
+                    .fill(palette.regionInk.opacity(0.14))
+                    .clipShape(BeaconsRegionShape(
+                        regions: regions,
+                        region: board.puzzle.region(row: hovered.row, col: hovered.col),
+                        inset: RegionTiles.inset(lineWidth: RegionTiles.lineWidth(isIncreasedContrast: contrast == .increased)),
+                        cornerRadius: palette.regionCornerRadius
+                    ))
+                    .id(hovered)
+                    .transition(.opacity)
+            }
+        }
+        .animation(.easeOut(duration: 0.08), value: hovered)
+        .accessibilityHidden(true)
+    }
+
     @ViewBuilder
     private var selectionRing: some View {
         if showsSelection {
-            // Over the borders, which would otherwise cut into it.
-            MarkerRing(cornerRadius: 3)
-                .frame(width: CellMetrics.size, height: CellMetrics.size)
-                .position(
-                    x: (CGFloat(selectedCol) + 0.5) * CellMetrics.size,
-                    y: (CGFloat(selectedRow) + 0.5) * CellMetrics.size
-                )
+            BoardPaletteReader { palette in
+                MarkerRing(cornerRadius: palette.coveredCornerRadius)
+                    .frame(width: CellMetrics.size, height: CellMetrics.size)
+                    .position(
+                        x: (CGFloat(selectedCol) + 0.5) * CellMetrics.size,
+                        y: (CGFloat(selectedRow) + 0.5) * CellMetrics.size
+                    )
+            }
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
         }
@@ -110,7 +137,6 @@ private struct BeaconsCellView: View, Equatable {
     /// By another cell's. On a beacon that's a clash.
     let isRuledOutByBeacon: Bool
     let gameStatus: GameStatus
-    let isHovered: Bool
     let isMarkingMode: Bool
     let row: Int
     let col: Int
@@ -126,22 +152,16 @@ private struct BeaconsCellView: View, Equatable {
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.region == rhs.region && lhs.mark == rhs.mark
             && lhs.isRuledOutByBeacon == rhs.isRuledOutByBeacon && lhs.gameStatus == rhs.gameStatus
-            && lhs.isHovered == rhs.isHovered && lhs.isMarkingMode == rhs.isMarkingMode
-            && lhs.row == rhs.row && lhs.col == rhs.col
+            && lhs.isMarkingMode == rhs.isMarkingMode && lhs.row == rhs.row && lhs.col == rhs.col
     }
 
     var body: some View {
         BoardPaletteReader { palette in
-            ZStack {
-                Rectangle()
-                    .fill(palette.region(region))
-                    .overlay(palette.regionInk.opacity(isHovered ? 0.12 : 0))
-                content(palette)
-            }
+            // The tile itself is drawn with its region, underneath.
+            ZStack { content(palette) }
         }
         .frame(width: CellMetrics.size, height: CellMetrics.size)
         // As on the other board, only what's named here moves, and never the whole grid.
-        .animation(.easeOut(duration: 0.08), value: isHovered)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: mark)
         // A solved board's beacons light one after another, from the top.
         .animation(
@@ -213,44 +233,66 @@ enum BeaconMarkOpacity {
     static func ruledOutByBeacon(isIncreasedContrast: Bool) -> Double { isIncreasedContrast ? 0.75 : 0.5 }
 }
 
-// MARK: - Borders
+// MARK: - Regions
 
-/// Thin lines between cells, and heavy ones wherever two regions meet.
-private struct RegionBorders: View {
+/// The board under the marks: a rounded tile for every cell, as on the other board, and each
+/// region's tiles held together by one rounded outline with the plate showing between them.
+private struct RegionTiles: View {
     let regions: [Int]
     @Environment(\.colorSchemeContrast) private var contrast
 
+    static func lineWidth(isIncreasedContrast: Bool) -> CGFloat { isIncreasedContrast ? 2 : 1.25 }
+    /// Where the outline's middle runs. A heavier one grows inwards, so that the plate shows as
+    /// much between regions.
+    static func inset(lineWidth: CGFloat) -> CGFloat { 0.625 + lineWidth / 2 }
+
     var body: some View {
+        let lineWidth = Self.lineWidth(isIncreasedContrast: contrast == .increased)
         BoardPaletteReader { palette in
-            ZStack {
-                lines(betweenRegions: false)
-                    .stroke(palette.regionInk.opacity(contrast == .increased ? 0.45 : 0.16), lineWidth: 0.5)
-                lines(betweenRegions: true)
-                    .stroke(
-                        palette.regionInk.opacity(contrast == .increased ? 1 : 0.75),
-                        style: StrokeStyle(lineWidth: contrast == .increased ? 2.5 : 1.75, lineCap: .square)
-                    )
+            ForEach(0..<BeaconsBoard.size, id: \.self) { region in
+                let shape = BeaconsRegionShape(
+                    regions: regions, region: region,
+                    inset: Self.inset(lineWidth: lineWidth), cornerRadius: palette.regionCornerRadius
+                )
+                shape
+                    .fill(palette.region(region))
+                    // Between the tiles, the same color with some of the ink in it.
+                    .overlay(shape.fill(palette.regionInk.opacity(contrast == .increased ? 0.45 : 0.2)))
+                    .overlay {
+                        CellTiles(cornerRadius: palette.coveredCornerRadius) { regions[$0] == region }
+                            .fill(palette.region(region))
+                            .clipShape(shape)
+                    }
+                    .overlay {
+                        shape.stroke(
+                            palette.regionInk.opacity(contrast == .increased ? 1 : 0.6),
+                            lineWidth: lineWidth
+                        )
+                    }
             }
         }
     }
+}
 
-    private func lines(betweenRegions: Bool) -> Path {
-        let size = BeaconsBoard.size
-        let step = CellMetrics.size
+/// The tiles of some of the cells, picked by index.
+private struct CellTiles: Shape {
+    let cornerRadius: CGFloat
+    let includes: @Sendable (Int) -> Bool
+
+    func path(in rect: CGRect) -> Path {
+        let step = rect.width / CGFloat(BeaconsBoard.size)
         var path = Path()
-        for row in 0..<size {
-            for col in 0..<size {
-                let region = regions[row * size + col]
-                let x = CGFloat(col) * step, y = CGFloat(row) * step
-                if col + 1 < size, (regions[row * size + col + 1] != region) == betweenRegions {
-                    path.move(to: CGPoint(x: x + step, y: y))
-                    path.addLine(to: CGPoint(x: x + step, y: y + step))
-                }
-                if row + 1 < size, (regions[(row + 1) * size + col] != region) == betweenRegions {
-                    path.move(to: CGPoint(x: x, y: y + step))
-                    path.addLine(to: CGPoint(x: x + step, y: y + step))
-                }
-            }
+        for index in 0..<BeaconsPuzzle.cellCount where includes(index) {
+            let cell = CGRect(
+                x: rect.minX + CGFloat(index % BeaconsBoard.size) * step,
+                y: rect.minY + CGFloat(index / BeaconsBoard.size) * step,
+                width: step, height: step
+            )
+            path.addRoundedRect(
+                in: cell.insetBy(dx: BeaconsBoardView.tileInset, dy: BeaconsBoardView.tileInset),
+                cornerSize: CGSize(width: cornerRadius, height: cornerRadius),
+                style: .continuous
+            )
         }
         return path
     }
@@ -294,7 +336,7 @@ private struct BoardMouse: NSViewRepresentable {
 /// drag, though not by a slip of a few points over the line. A secondary press acts at once and
 /// can be dragged.
 final class BoardMouseView: NSView {
-    struct Cell: Equatable {
+    struct Cell: Hashable {
         let row: Int
         let col: Int
     }

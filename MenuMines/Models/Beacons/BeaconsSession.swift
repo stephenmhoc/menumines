@@ -164,6 +164,20 @@ final class BeaconsSession: GameSession {
         stroke = nil
         board = previous
         saveProgress()
+        announcer.announceNow(String(localized: "beacons_announcement_undone"))
+    }
+
+    override var canClearBoard: Bool { isInPlay && board.hasMarks }
+
+    /// Takes every mark off, as one step to undo. It isn't a reset: the game goes on, and so
+    /// does its clock.
+    override func clearBoard() {
+        guard canClearBoard else { return }
+        endDrag()
+        remember()
+        board.clear()
+        saveProgress()
+        announcer.announceNow(String(localized: "beacons_announcement_cleared"))
     }
 
     private func remember() {

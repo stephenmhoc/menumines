@@ -31,6 +31,7 @@ struct ControlsPopoverView: View {
                 keyRow(["F"], action: markAction)
                 if game == .beacons {
                     keyRow(["⌘Z"], action: String(localized: "controls_undo"))
+                    keyRow(["⌘⌫"], action: String(localized: "controls_clear_board"))
                 }
                 keyRow(["⌘R"], action: String(localized: "controls_reset"))
                 keyRow(["⌘C"], action: String(localized: "controls_copy"))

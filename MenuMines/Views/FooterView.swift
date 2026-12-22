@@ -19,6 +19,8 @@ struct FooterView: View {
     let onToggleMarkingMode: () -> Void
     var canUndo = false
     var onUndo: () -> Void = {}
+    var canClearBoard = false
+    var onClearBoard: () -> Void = {}
     var canShowSolution = false
     var onShowSolution: () -> Void = {}
     /// Told when the help goes away, since it may have taken the keyboard.
@@ -95,6 +97,18 @@ struct FooterView: View {
                     .disabled(!canUndo)
                     .help(String(localized: "undo_menu_item"))
                     .accessibilityLabel(String(localized: "undo_menu_item"))
+
+                    // Never asked about first: Undo puts it all back.
+                    Button(action: onClearBoard) {
+                        Image(systemName: "eraser")
+                    }
+                    .buttonStyle(FooterIconButtonStyle())
+                    // What the Delete key sends. `.delete` is a backspace, which menus match to the
+                    // key and buttons don't.
+                    .keyboardShortcut("\u{7F}", modifiers: .command)
+                    .disabled(!canClearBoard)
+                    .help(String(localized: "clear_board_menu_item"))
+                    .accessibilityLabel(String(localized: "clear_board_menu_item"))
                 }
 
                 Toggle(isOn: Binding(get: { isMarkingMode }, set: { _ in onToggleMarkingMode() })) {
@@ -206,6 +220,10 @@ struct FooterView: View {
                 Button(String(localized: "undo_menu_item"), action: onUndo)
                     .keyboardShortcut("z", modifiers: .command)
                     .disabled(!canUndo)
+
+                Button(String(localized: "clear_board_menu_item"), action: onClearBoard)
+                    .keyboardShortcut(.delete, modifiers: .command)
+                    .disabled(!canClearBoard)
 
                 Button(String(localized: "show_solution_menu_item"), action: onShowSolution)
                     .disabled(!canShowSolution)

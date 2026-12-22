@@ -32,6 +32,7 @@ extension GamePanelTests {
     private static let one: (code: UInt16, characters: String) = (18, "1")
     private static let two: (code: UInt16, characters: String) = (19, "2")
     private static let undo: (code: UInt16, characters: String) = (6, "z")
+    private static let delete: (code: UInt16, characters: String) = (51, "\u{7F}")
 
     /// Steers until the board answers. A slow Mac takes longer to put up another game's board
     /// than any fixed wait, and this fails if the board never gets the keyboard.
@@ -121,6 +122,10 @@ extension GamePanelTests {
         #expect(games.beacons.board.mark(row: 0, col: 1) == .ruledOut)
         try await pressCommand(Self.undo, in: controller)
         #expect(games.beacons.board.mark(row: 0, col: 1) == .empty)
+        #expect(games.beacons.board.mark(row: 0, col: 0) == .beacon)
+        try await pressCommand(Self.delete, in: controller)
+        #expect(!games.beacons.board.hasMarks)
+        try await pressCommand(Self.undo, in: controller)
         #expect(games.beacons.board.mark(row: 0, col: 0) == .beacon)
     }
 

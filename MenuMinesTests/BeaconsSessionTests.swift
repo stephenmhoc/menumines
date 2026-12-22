@@ -85,6 +85,35 @@ struct BeaconsSessionTests {
         #expect(game.markCount == 0 && !game.canUndo)
     }
 
+    @Test("Clearing the board takes every mark off in one step to undo, and the game goes on")
+    func clearingTheBoard() {
+        let cleanup = setupCleanBeaconsState()
+        defer { cleanup() }
+        let game = session()
+        #expect(!game.canClearBoard, "There's nothing on it yet")
+        game.activate(row: 4, col: 4, marking: false)
+        game.mark(row: 0, col: 0)
+        let marked = game.board
+        var said: [String] = []
+        game.announcer.post = { said.append($0) }
+
+        game.clearBoard()
+        #expect(!game.board.hasMarks && !game.canClearBoard)
+        #expect(said == ["Board cleared."])
+        #expect(game.status == .playing && !game.canReset, "It isn't a way to start a day's puzzle over")
+        let saved = BeaconsSession.restored()
+        #expect(saved.status == .playing && !saved.board.hasMarks, "It's saved like any other move")
+
+        game.undo()
+        #expect(game.board == marked)
+        #expect(said.last == "Undone.")
+
+        game.showSolution()
+        #expect(!game.canClearBoard)
+        game.clearBoard()
+        #expect(game.board.isSolved, "A finished board stays as it is")
+    }
+
     @Test("A drag cut short by the panel closing doesn't run on into the next one")
     func interruptedDrag() {
         let cleanup = setupCleanBeaconsState()
