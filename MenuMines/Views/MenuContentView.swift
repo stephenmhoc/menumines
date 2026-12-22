@@ -150,6 +150,8 @@ private struct GameView: View {
     /// for the confirmation instead detached SwiftUI's key view, and about one time in four
     /// the board never took the keyboard back.
     private func handleKey(_ press: KeyPress) -> KeyPress.Result {
+        // Just switched away from, and on screen until the other game's board is drawn.
+        guard library.current === session else { return .handled }
         guard confirmation == nil else { return .ignored }
         guard press.modifiers.isDisjoint(with: [.command, .control, .option]) else { return .ignored }
 
@@ -228,7 +230,7 @@ private struct GameView: View {
     /// A button held down as the panel closes or a question comes up can still be let go or
     /// dragged after it, and must do nothing then: a cell opened unseen can lose the day's game.
     private func play(row: Int, col: Int, _ move: (Int, Int) -> Void) {
-        guard library.isShowing, confirmation == nil else { return }
+        guard library.isShowing, library.current === session, confirmation == nil else { return }
         usesKeyboard = false
         isBoardFocused = true
         session.select(row: row, col: col)
