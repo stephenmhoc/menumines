@@ -122,6 +122,17 @@
         }
       }
     },
+    "beacons_announcement_cleared" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Board cleared."
+          }
+        }
+      }
+    },
     "beacons_announcement_solution_shown" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -129,6 +140,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Game over. The solution is showing."
+          }
+        }
+      }
+    },
+    "beacons_announcement_undone" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Undone."
           }
         }
       }
@@ -596,6 +618,17 @@
         }
       }
     },
+    "clear_board_menu_item" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear Board"
+          }
+        }
+      }
+    },
     "close_window_menu_item" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -625,6 +658,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Reveal around a fully flagged number"
+          }
+        }
+      }
+    },
+    "controls_clear_board" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear the board"
           }
         }
       }

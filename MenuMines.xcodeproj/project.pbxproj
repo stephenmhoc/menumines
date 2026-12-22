@@ -12,6 +12,7 @@
 		0EBFE296B29B9CC4D34600EE /* PastDailyCloudTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F68CC64B53A0282B780EDAF4 /* PastDailyCloudTests.swift */; };
 		0EFDF9A8E3C5ABE7473ABCB9 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC7188B7AA63E85EB97FFF5C /* SettingsView.swift */; };
 		0F028CE2D0CE702690C2190A /* Telemetry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35754B0EBFF0F9FFFE8AC10A /* Telemetry.swift */; };
+		1081AA87B3D1342972432627 /* BeaconsRegionShapeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 495B9C416F639C48403794E0 /* BeaconsRegionShapeTests.swift */; };
 		1440F0DA260D41D619DDC3E6 /* GamePanelBeaconsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5570DDE0F4A28F74CFE72C3 /* GamePanelBeaconsTests.swift */; };
 		1479FCD683B7127773E0C167 /* Board.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50D7C9DFC9A9EE00255598FD /* Board.swift */; };
 		157E89594E7C4A7A110C4246 /* BeaconsBoardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0490EC4DA3E2E7BB86CFA8D4 /* BeaconsBoardView.swift */; };
@@ -52,6 +53,7 @@
 		6668035F181E824D962ED4D5 /* BoardSolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76B11267BB29D91669AFFC78 /* BoardSolver.swift */; };
 		674F7F5F5E87170A8D975E58 /* DailyRolloverTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16D2EEFC4A1818B208768146 /* DailyRolloverTests.swift */; };
 		68BB9B7DBE3D102E38E688B8 /* DailyHistoryTiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D7F78D97A8C31E08D5A2714 /* DailyHistoryTiles.swift */; };
+		6E3DDB75D42B15D742F762E5 /* BeaconsRegionShape.swift in Sources */ = {isa = PBXBuildFile; fileRef = FCEFE80F65A55E79E723BBA0 /* BeaconsRegionShape.swift */; };
 		6E5CAFAEE3F4D41120177106 /* GamePanelKeyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18503DFF1CFFB1AAB6AB4022 /* GamePanelKeyTests.swift */; };
 		6ED9F83ECE0892AA68C0DA63 /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = 5BB90995DB06D60310744327 /* AppIcon.icon */; };
 		70B362CB5769D3DB4E44F5E8 /* CellTile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C472106C2A58E477A16D4FA /* CellTile.swift */; };
@@ -186,6 +188,7 @@
 		4194045ED18EF437746217D3 /* PastDailyRecordingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PastDailyRecordingTests.swift; sourceTree = "<group>"; };
 		42B815FC9DC0C2AB7EA762DF /* StatsWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatsWindow.swift; sourceTree = "<group>"; };
 		47C6792970DB1635F40F0F09 /* OutcomeBanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OutcomeBanner.swift; sourceTree = "<group>"; };
+		495B9C416F639C48403794E0 /* BeaconsRegionShapeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BeaconsRegionShapeTests.swift; sourceTree = "<group>"; };
 		4AEB9ABE9B81BAAC33606815 /* GameStatePersistenceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameStatePersistenceTests.swift; sourceTree = "<group>"; };
 		4C50FCC877DB20521EF24084 /* DailyHistory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyHistory.swift; sourceTree = "<group>"; };
 		4CBC72D0DA011E97E1180902 /* GameStorageTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameStorageTests.swift; sourceTree = "<group>"; };
@@ -262,6 +265,7 @@
 		FB2C48A4CC9144931FD69D05 /* StatusItemController+Menu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "StatusItemController+Menu.swift"; sourceTree = "<group>"; };
 		FBE4F27419FA434C8F731FB1 /* Cell.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cell.swift; sourceTree = "<group>"; };
 		FC2F543118650223B289CEB5 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		FCEFE80F65A55E79E723BBA0 /* BeaconsRegionShape.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BeaconsRegionShape.swift; sourceTree = "<group>"; };
 		FF4A44B0AA3E0C1CD61461F8 /* GamePanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GamePanel.swift; sourceTree = "<group>"; };
 		FF8CF567A33A61FD98739A92 /* DailyBoard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyBoard.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -359,6 +363,7 @@
 				9108F3B7BB392BE1E80E4C36 /* AppStoreImportTests.swift */,
 				1250B5B1B5005EE50C62F4FE /* AuditRegressionTests.swift */,
 				EA8B9DD3D4A7BB86906DC164 /* BeaconsPuzzleTests.swift */,
+				495B9C416F639C48403794E0 /* BeaconsRegionShapeTests.swift */,
 				2B24F8FD3D2E92BF605BB81F /* BeaconsSessionTests.swift */,
 				06FCD91A739D9106D5E321F8 /* BoardSolverTests.swift */,
 				52A04223D059B03B419515F2 /* BoardTests.swift */,
@@ -417,6 +422,7 @@
 			children = (
 				261DF9BFF0447B4AC12A501C /* AboutWindow.swift */,
 				0490EC4DA3E2E7BB86CFA8D4 /* BeaconsBoardView.swift */,
+				FCEFE80F65A55E79E723BBA0 /* BeaconsRegionShape.swift */,
 				0D0AD25813B9DE813F5E8411 /* BoardTheme.swift */,
 				534358DD7858521C5CAFBD3E /* BoardThemePicker.swift */,
 				7C472106C2A58E477A16D4FA /* CellTile.swift */,
@@ -582,6 +588,7 @@
 				1674F08E367FE425A4F7B5AA /* BeaconsBoard.swift in Sources */,
 				157E89594E7C4A7A110C4246 /* BeaconsBoardView.swift in Sources */,
 				D415CA4F30511A464238E6B0 /* BeaconsPuzzle.swift in Sources */,
+				6E3DDB75D42B15D742F762E5 /* BeaconsRegionShape.swift in Sources */,
 				87D6B4525AB9654865DB9AE6 /* BeaconsSession.swift in Sources */,
 				87FF3D46B5754935CC30C17C /* BeaconsSnapshot.swift in Sources */,
 				F6A4F093D8890E834AC91CB8 /* BeaconsSolver.swift in Sources */,
@@ -648,6 +655,7 @@
 				98099EFC98FB9EC7E13E50C3 /* AppStoreImportTests.swift in Sources */,
 				C54A432038B0A1EAAB14DF16 /* AuditRegressionTests.swift in Sources */,
 				C7262852768EC7BEB38B98F6 /* BeaconsPuzzleTests.swift in Sources */,
+				1081AA87B3D1342972432627 /* BeaconsRegionShapeTests.swift in Sources */,
 				DAE27D57DF7D049D7E3F1B0D /* BeaconsSessionTests.swift in Sources */,
 				1A08FA0436277795A40A9A26 /* BoardSolverTests.swift in Sources */,
 				91BE3A9D11FB244BFCF6544A /* BoardTests.swift in Sources */,

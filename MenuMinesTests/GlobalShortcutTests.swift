@@ -86,6 +86,7 @@ struct GlobalShortcutTests {
             try shortcut(kVK_ANSI_A, "a", .command), try shortcut(kVK_ANSI_H, "h", .command),
             try shortcut(kVK_ANSI_M, "m", .command), try shortcut(kVK_ANSI_Comma, ",", .command),
             try shortcut(kVK_ANSI_R, "r", .command), try shortcut(kVK_Space, " ", .command),
+            try shortcut(kVK_Delete, "\u{7F}", .command),
             try shortcut(kVK_Tab, "\t", .command), try shortcut(kVK_ANSI_Z, "z", [.command, .shift]),
             try shortcut(kVK_ANSI_4, "4", [.command, .shift]), try shortcut(kVK_ANSI_H, "h", [.command, .option]),
             try shortcut(kVK_ANSI_Q, "q", [.command, .control]), try shortcut(kVK_Space, " ", .control)

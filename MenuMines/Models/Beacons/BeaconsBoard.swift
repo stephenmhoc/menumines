@@ -102,9 +102,15 @@ struct BeaconsBoard: Codable, Equatable {
         marks[row * Self.size + col] = mark
     }
 
+    var hasMarks: Bool { marks.contains { $0 != .empty } }
+
+    mutating func clear() {
+        marks = [Mark](repeating: .empty, count: BeaconsPuzzle.cellCount)
+    }
+
     /// Clears the player's marks and puts every beacon where it goes.
     mutating func showSolution() {
-        marks = [Mark](repeating: .empty, count: BeaconsPuzzle.cellCount)
+        clear()
         for (row, col) in puzzle.solution.enumerated() {
             set(.beacon, row: row, col: col)
         }

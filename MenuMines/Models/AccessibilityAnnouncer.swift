@@ -27,6 +27,13 @@ final class AccessibilityAnnouncer {
         }
     }
 
+    /// Announces a message at once, in place of anything still waiting to be said, which would
+    /// cut it off and may no longer be so.
+    func announceNow(_ message: String) {
+        cancelPendingAnnouncement()
+        post(message)
+    }
+
     /// Cancels any pending announcement.
     func cancelPendingAnnouncement() {
         announcementTask?.cancel()

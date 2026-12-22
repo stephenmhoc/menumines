@@ -46,7 +46,7 @@ struct GlobalShortcut: Codable, Equatable {
         let key = key.allSatisfy(\.isASCII) ? key : Self.usKeyNames[code] ?? key
         switch modifierFlags {
         case .command:
-            return Self.commandKeys.contains(key) || [kVK_Tab, kVK_Space].contains(code)
+            return Self.commandKeys.contains(key) || [kVK_Tab, kVK_Space, kVK_Delete].contains(code)
         case [.command, .shift]:
             return ["Z", "G", "S", "Q", "/"].contains(key)
                 || [kVK_ANSI_3, kVK_ANSI_4, kVK_ANSI_5, kVK_Tab].contains(code)

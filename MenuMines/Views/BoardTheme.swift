@@ -103,6 +103,9 @@ struct BoardPalette {
     /// A beacon once the puzzle is solved.
     var regionLitInk: Color
 
+    /// Between a tile's corners and the plate's.
+    var regionCornerRadius: CGFloat { (coveredCornerRadius + plateCornerRadius) / 2 }
+
     func region(_ index: Int) -> Color {
         regions[min(max(index, 0), regions.count - 1)]
     }

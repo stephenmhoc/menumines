@@ -379,6 +379,8 @@ private struct GameView: View {
                     },
                     canUndo: session.canUndo && confirmation == nil,
                     onUndo: session.undo,
+                    canClearBoard: session.canClearBoard && confirmation == nil,
+                    onClearBoard: session.clearBoard,
                     canShowSolution: session.canShowSolution && confirmation == nil,
                     // Always asked first. It ends the game, and there's no taking it back.
                     onShowSolution: { confirmation = .showSolution },
