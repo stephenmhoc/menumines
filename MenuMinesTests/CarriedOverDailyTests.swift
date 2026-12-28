@@ -321,7 +321,7 @@ struct ParkedRandomGameTests {
         #expect(GameSnapshot.loadAnyDay() == nil, "Random games are still never written to disk")
     }
 
-    @Test("Today's puzzle comes first once it's a new day, and with continuous play off")
+    @Test("Today's puzzle comes first once it's a new day, and continuous play has no say")
     func testTodayComesFirst() throws {
         let cleanup = setupCleanPastDailyState(continuousPlay: true)
         defer { cleanup() }
@@ -339,7 +339,7 @@ struct ParkedRandomGameTests {
         #expect(other.playPastDay(seed: pastSeed(daysAgo: 1)))
         UserDefaults.standard.set(false, forKey: Constants.SettingsKeys.continuousPlay)
         other.returnToToday()
-        #expect(other.puzzleType != .random)
+        #expect(other.puzzleType == .random && other.status == .playing)
     }
 }
 

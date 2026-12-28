@@ -296,9 +296,10 @@ fails them with "The previous key closed the panel": run them again hands off be
 - **Motion:** reveals are instant. Flags pop in over 0.12s, a lost game's mines and a won game's flags
   spread from the cell that ended it over about 0.2s, the reset confirmation fades in, confetti eases and is cleared when
   a new board arrives. All of it is off under Reduce Motion (read from the environment).
-- **Footer:** icon buttons are 24pt with a hover backing; flag mode is a toggle. Share hands over the
+- **Footer:** icon buttons are 24pt with a hover backing; flag mode is a toggle, which gives its place to
+  a New Game (or Restart) button once the game is over. Share hands over the
   result's text (and drags it), Copy puts it on the clipboard and keeps its width when it says
-  Copied. On a finished past day, Back to Today shrinks to an icon so the footer fits the board.
+  Copied. On a finished past day, Back to Today and Restart are icons so the footer fits the board.
   The reset confirmation's default button is Cancel. The board stays focusable under it and lets its
   keys go by: toggling `.focusable` detaches SwiftUI's key view, and the board then lost the keyboard.
 
@@ -568,7 +569,7 @@ rules are every game's (`GameSession`). Where a flag, mine or reveal is named, t
 | `PuzzleType` | What it is | Recorded | Streaks, daily stats | Reset |
 | --- | --- | --- | --- | --- |
 | `.daily` | Today's board, started on its day (may be finished after it, see below) | `StatsStore.results`, once per day | Yes | Locked once started |
-| `.random` | Continuous play after the daily | `StatsStore.results`, every game | All-games stats only | Free |
+| `.random` | New Game after the daily | `StatsStore.results`, every game | All-games stats only | Free |
 | `.pastDaily` | An earlier day with no result, played for the first time | `StatsStore.pastDailyResults`, once per day | Never | Locked once started |
 | `.practice` | An earlier day that already has a result | Never | Never | Free |
 
@@ -587,10 +588,8 @@ the calendar without ever joining or repairing a streak. Do not move them into `
   "today" state.
 - Daily History is the only way to an earlier day. The panel doesn't offer one: an earlier
   "Play a Missed Day" button and gear-menu item duplicated the calendar and were removed.
-  Continuous play is unchanged: reset still deals a random board.
 - A random game under way when the player goes to a past day is held in memory (never on disk) and
-  Back to Today returns to it, if continuous play is still on, today is still done and no daily is
-  under way. Otherwise Back to Today goes to today's puzzle as usual.
+  Back to Today returns to it, if today is still done and no daily is under way. Otherwise Back to Today goes to today's puzzle as usual.
 - Versions up to 1.0.22 can't decode `"pastDaily"`. Past dailies are only ever written under keys
   those versions don't read, so keep them out of `gameSnapshot`, `gameSnapshot.daily`,
   `gameResults` and the `results.*` iCloud keys.
@@ -639,15 +638,18 @@ depending on the setting.
 - **Stops**: On win, loss, or reset
 
 ### Reset Lock
-- Once today's puzzle is complete (win or loss), reset is disabled for the rest of the day
-- Today's daily also can't be reset once started, because a reset would be a free retry at a ranked board
+- Only a game that will be recorded, and is under way, is locked. Once today's puzzle is complete (win or
+  loss), New Game deals a random board, and the day's result stands
+- Continuous play has no say in that. It's where the app opens once the daily is done: on a random board,
+  or with it off on the finished daily, which the panel goes back to unless a random game is under way
+  (`checkContinuousPlaySetting`). It used to lock New Game too, and a player who had lost was stuck
+- Today's daily can't be reset once started, because a reset would be a free retry at a ranked board
 - A daily carried over from an earlier day can't be reset either: dropping it would leave its day
   unplayed, free to start again as a recorded past daily on a board the player has seen
-- `canReset` returns false for any `.playing` daily, and otherwise checks `DailyRecord.isTodayComplete` using UTC date
 - A past daily can't be reset once its first cell is revealed, for the same reason. Before that a reset
   only clears flags, and once it's finished a reset replays the board as unrecorded practice
 - A replay (`.practice`) can always be reset
-- Enforced in: HeaderView emoji, FooterView menu, keyboard shortcut (⌘R)
+- Enforced in: HeaderView emoji, FooterView menu and New Game button, keyboard shortcut (⌘R)
 - The command is named for what it does (`GameSession.resetAction`, which mirrors `reset()`): **New
   Game** when it deals a random board or moves on to today's puzzle, **Restart** when the same board
   starts again. Its hint, the confirmation and the face's tooltip and VoiceOver label all follow it.

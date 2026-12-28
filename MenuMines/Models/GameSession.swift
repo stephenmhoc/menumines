@@ -158,28 +158,19 @@ class GameSession {
         UserDefaults.standard.bool(forKey: Constants.SettingsKeys.continuousPlay)
     }
 
-    /// Whether reset is allowed.
-    /// A daily can't be reset once it's started, whichever day it's from, and once today's is
-    /// completed, reset only moves on to a random puzzle if continuous play is enabled.
+    /// Whether reset is allowed: always, except while a game that will be recorded is under way.
     var canReset: Bool {
-        // The lock exists to stop today's result being rerolled. A replay has no result to
-        // protect, so it stays restartable even once today's puzzle is settled.
-        if puzzleType == .practice { return true }
-        // A past daily is recorded, so once it's started it has to be played out: restarting
-        // would be a free retry at a board the player has now seen. Before the first reveal
-        // there's nothing to protect, and afterwards a reset replays it unrecorded.
-        if puzzleType == .pastDaily { return status != .playing }
-        // The board never changes, so restarting the clock on it would let anyone learn the
-        // mines and then post a fast time. A daily carried over from an earlier day is locked
-        // too: it still counts on its day, and dropping it would leave the day unplayed, free
-        // to start again as a recorded past daily on a board the player has now seen.
-        if puzzleType == .daily, status == .playing {
+        guard status == .playing else { return true }
+        switch puzzleType {
+        case .practice, .random:
+            return true
+        case .daily, .pastDaily:
+            // The board never changes, so restarting the clock on it would let anyone learn the
+            // mines and then post a fast time. A daily carried over from an earlier day is locked
+            // too: it still counts on its day, and dropping it would leave the day unplayed, free
+            // to start again as a recorded past daily on a board the player has now seen.
             return false
         }
-        if record.isTodayComplete {
-            return isContinuousPlayEnabled
-        }
-        return true
     }
 
     /// What `reset()` would do, whether or not it's allowed right now. Mirrors `reset()`.
@@ -190,7 +181,7 @@ class GameSession {
         case .pastDaily:
             return status == .notStarted ? .restartPastDaily : .replayPastDaily
         case .daily, .random:
-            if isContinuousPlayEnabled && record.isTodayComplete {
+            if record.isTodayComplete {
                 return .newGame
             }
             // Only today's own board is restarted. Anything else, a random board or a daily
@@ -270,8 +261,8 @@ class GameSession {
     /// daily that's under way is kept for the next time its day is picked.
     ///
     /// A random game the player left to visit a past day comes back instead, as long as it
-    /// still makes sense: continuous play is on, today's puzzle is done and no daily is under
-    /// way. Otherwise today's puzzle comes back as usual.
+    /// still makes sense: today's puzzle is done and no daily is under way. Otherwise today's
+    /// puzzle comes back as usual.
     func returnToToday() {
         guard puzzleType == .practice || puzzleType == .pastDaily else { return }
         leaveCurrentGame()
@@ -279,7 +270,7 @@ class GameSession {
         let parked = parkedRandomGame
         parkedRandomGame = nil
         let todaySeed = seedFromDate(Date())
-        if let parked, isContinuousPlayEnabled, record.isComplete(forSeed: todaySeed),
+        if let parked, record.isComplete(forSeed: todaySeed),
            savedGames.carriedOverDaily(todaySeed: todaySeed) == nil {
             start(at: .saved(parked))
         } else {
@@ -340,8 +331,7 @@ class GameSession {
     // MARK: - Reset
 
     /// Resets the game to a fresh state.
-    /// If continuous play is enabled and daily puzzle is complete, starts a random puzzle.
-    /// Otherwise resets to today's daily puzzle.
+    /// Once today's puzzle is complete, starts a random one. Otherwise resets to today's.
     /// Does nothing if reset is locked.
     func reset() {
         guard canReset else { return }
@@ -365,7 +355,7 @@ class GameSession {
             return
         }
 
-        if isContinuousPlayEnabled && record.isTodayComplete {
+        if record.isTodayComplete {
             startFresh(seed: Self.randomPuzzleSeed(), type: .random)
         } else {
             startFresh(seed: seedFromDate(Date()), type: .daily)
@@ -563,17 +553,10 @@ class GameSession {
         savedGames.withStorageKey(savedGames.dailyNamespace) { savedGames.clear() }
     }
 
-    /// Checks if continuous play was disabled while on a random puzzle.
-    /// If so, restores the completed daily puzzle state.
-    ///
-    /// This handles the scenario where:
-    /// 1. User completes daily puzzle with continuous play enabled
-    /// 2. User plays random puzzles
-    /// 3. User disables continuous play
-    /// 4. User should now see their completed daily puzzle (locked)
+    /// With continuous play off, the panel opens on the finished daily rather than on a random
+    /// board. Not in the middle of a random game, which the player asked for.
     func checkContinuousPlaySetting() {
-        // Only applies when on a random puzzle with continuous play disabled
-        guard puzzleType == .random, !isContinuousPlayEnabled else { return }
+        guard puzzleType == .random, status != .playing, !isContinuousPlayEnabled else { return }
 
         // If daily is complete, restore that state using the coordinator
         guard record.isTodayComplete else { return }

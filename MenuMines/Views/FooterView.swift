@@ -111,13 +111,16 @@ struct FooterView: View {
                     .accessibilityLabel(String(localized: "clear_board_menu_item"))
                 }
 
-                Toggle(isOn: Binding(get: { isMarkingMode }, set: { _ in onToggleMarkingMode() })) {
-                    Image(systemName: game.markingModeSymbol(isOn: isMarkingMode))
+                if isGameComplete {
+                    resetButton
+                } else {
+                    Toggle(isOn: Binding(get: { isMarkingMode }, set: { _ in onToggleMarkingMode() })) {
+                        Image(systemName: game.markingModeSymbol(isOn: isMarkingMode))
+                    }
+                    .toggleStyle(FooterIconToggleStyle())
+                    .help(game.markingModeHelp)
+                    .accessibilityLabel(game.markingModeName)
                 }
-                .toggleStyle(FooterIconToggleStyle())
-                .disabled(isGameComplete)
-                .help(game.markingModeHelp)
-                .accessibilityLabel(game.markingModeName)
 
                 Button {
                     showControls.toggle()
@@ -139,6 +142,11 @@ struct FooterView: View {
             }
         }
         .frame(width: GameBoardView.width, height: Self.height)
+    }
+
+    private func reset() {
+        showCopiedFeedback = false
+        onReset()
     }
 
     /// Everyone knows Minesweeper. Beacons explains itself the first time it's opened.
@@ -177,6 +185,27 @@ struct FooterView: View {
         .help(puzzleType.returnToTodayHelp)
     }
 
+    /// The way on from a finished game. The face does this too, but doesn't look as if it would, and
+    /// has the ⌘R. An icon on a past day, where Back to Today takes the room.
+    @ViewBuilder
+    private var resetButton: some View {
+        if isPastDay {
+            Button(action: reset) {
+                Image(systemName: "arrow.counterclockwise")
+            }
+            .buttonStyle(FooterIconButtonStyle())
+            .help(resetAction.title)
+            .accessibilityLabel(resetAction.title)
+            .accessibilityHint(resetAction.hint)
+        } else {
+            Button(resetAction.title, action: reset)
+                .buttonStyle(.bordered)
+                .fixedSize()
+                .padding(.trailing, 4)
+                .accessibilityHint(resetAction.hint)
+        }
+    }
+
     private var copyButton: some View {
         Button {
             onCopy()
@@ -208,10 +237,7 @@ struct FooterView: View {
                 Button(String(localized: "return_to_today_button"), action: onReturnToToday)
             }
 
-            Button(resetAction.title) {
-                showCopiedFeedback = false
-                onReset()
-            }
+            Button(resetAction.title, action: reset)
             .keyboardShortcut("r", modifiers: .command)
             .disabled(!canReset)
             .accessibilityHint(canReset ? resetAction.hint : (resetLockedHint ?? puzzleType.resetLockedHint))
@@ -305,14 +331,10 @@ extension GameKind {
 }
 
 extension GameSession {
-    /// Why reset is unavailable. A daily carried over from its day isn't today's puzzle, and
-    /// once today's is played, only continuous play deals another board.
+    /// Why reset is unavailable. A daily carried over from its day isn't today's puzzle.
     var resetLockedHint: String {
         if isCarriedOverDaily {
             return String(localized: "reset_locked_hint_carried_over")
-        }
-        if !puzzleType.isPastDay, status != .playing, record.isTodayComplete {
-            return String(localized: "reset_locked_hint_daily_done")
         }
         return puzzleType.resetLockedHint
     }

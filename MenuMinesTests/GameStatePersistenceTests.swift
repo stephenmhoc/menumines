@@ -374,8 +374,8 @@ struct GameStatePersistenceTests {
         #expect(gameState.puzzleType == .random, "Reset after daily completion should start random puzzle")
     }
 
-    @Test("Reset is blocked after daily completion when continuous play disabled")
-    func testResetBlockedAfterDailyWhenContinuousPlayDisabled() {
+    @Test("Reset after daily completion starts a random puzzle with continuous play off too")
+    func testResetAfterDailyWhenContinuousPlayDisabled() {
         let settingKey = Constants.SettingsKeys.continuousPlay
         let initialSettingValue = UserDefaults.standard.object(forKey: settingKey)
         UserDefaults.standard.removeObject(forKey: "dailyCompletionSeed")
@@ -401,14 +401,14 @@ struct GameStatePersistenceTests {
 
         winGame(gameState)
         #expect(gameState.status == .won)
-        #expect(gameState.canReset == false)
-        let elapsedAfterWin = gameState.elapsedTime
+        #expect(gameState.canReset)
 
-        // Reset should be blocked
+        // The day's result stands, and a reset moves on from it.
         gameState.reset()
 
-        #expect(gameState.status == .won)
-        #expect(gameState.elapsedTime == elapsedAfterWin)
+        #expect(gameState.puzzleType == .random)
+        #expect(gameState.status == .notStarted)
+        #expect(DailyRecord(.minesweeper).stats(forSeed: todaySeed)?.won == true)
     }
 
     @Test("Disabling continuous play while on random puzzle restores daily state")
@@ -458,7 +458,6 @@ struct GameStatePersistenceTests {
         #expect(gameState.puzzleType == .daily, "Should be back on daily puzzle")
         #expect(gameState.status == .won, "Should show completed daily state")
         #expect(gameState.elapsedTime == dailyElapsedTime, "Should have original elapsed time")
-        #expect(gameState.canReset == false, "Reset should be locked")
     }
 
     @Test("Reset before daily completion starts daily puzzle")
