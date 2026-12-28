@@ -1575,17 +1575,6 @@
         }
       }
     },
-    "reset_locked_hint_daily_done" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "You've played today's puzzle. Turn on continuous play in Settings to keep playing."
-          }
-        }
-      }
-    },
     "reset_locked_hint_past_daily" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1735,7 +1724,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Play random puzzles after the daily puzzle. They never need a guess, and only the daily puzzle counts toward streaks."
+            "value" : "Open on a new random puzzle once the daily puzzle is done. When this is off, the finished daily puzzle stays until you choose New Game."
           }
         }
       }

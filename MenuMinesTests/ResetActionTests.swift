@@ -35,18 +35,44 @@ struct ResetActionTests {
         #expect(state.resetAction == .newGame, "And the next one is a new game too")
     }
 
-    @Test("With continuous play off, a finished day says where more games come from")
-    func dailyDoneExplainsTheLock() async throws {
+    @Test("After hitting a mine there's a new game, whether or not continuous play is on", arguments: [true, false])
+    func newGameAfterALoss(continuousPlay: Bool) async throws {
+        let cleanup = setupCleanPastDailyState(continuousPlay: continuousPlay)
+        defer { cleanup() }
+
+        let state = freshTodaysDaily()
+        try loseGame(state)
+        await waitForRecording()
+
+        #expect(state.canReset)
+        #expect(state.resetAction == .newGame)
+        state.reset()
+        #expect(state.puzzleType == .random && state.status == .notStarted)
+        #expect(DailyRecord(.minesweeper).stats(forSeed: seedFromDate(Date()))?.won == false, "The day is still lost")
+    }
+
+    @Test("With continuous play off, a random game under way stays, and then the finished daily comes back")
+    func randomGameWithContinuousPlayOff() async throws {
         let cleanup = setupCleanPastDailyState(continuousPlay: false)
         defer { cleanup() }
 
         let state = freshTodaysDaily()
-        winGame(state)
-        try #require(state.status == .won)
+        try loseGame(state)
+        let lostBoard = state.board
         await waitForRecording()
+        state.reset()
+        state.reveal(row: 4, col: 4)
+        try #require(state.status == .playing)
 
-        #expect(!state.canReset)
-        #expect(state.resetLockedHint.contains("continuous play"))
+        state.checkContinuousPlaySetting()
+        #expect(state.puzzleType == .random && state.status == .playing)
+
+        try loseGame(state)
+        await waitForRecording()
+        state.checkContinuousPlaySetting()
+        #expect(state.puzzleType == .daily && state.status == .lost)
+        #expect(state.board == lostBoard)
+        #expect(state.canReset)
     }
 
     @Test("A replay restarts its own board")
