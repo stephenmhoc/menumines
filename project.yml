@@ -60,6 +60,7 @@ targets:
       - path: MenuMines
         excludes:
           - "Info.plist"
+          - "*.entitlements"
     dependencies:
       - package: Sentry
       - package: Sparkle
@@ -81,7 +82,11 @@ targets:
           # What the program inside the app was called when there were two builds. A player's
           # "Launch at login" may be recorded by it, so it stays.
           EXECUTABLE_NAME: MenuMinesDirect
-          SWIFT_ACTIVE_COMPILATION_CONDITIONS: SPARKLE_ENABLED $(inherited)
+          # Only for iCloud. It needs a provisioning profile, which the release passes in. As a
+          # setting of this target's, since the packages' targets would turn a profile down.
+          CODE_SIGN_ENTITLEMENTS: MenuMines/MenuMines.entitlements
+          PROVISIONING_PROFILE_SPECIFIER: $(MENUMINES_PROFILE)
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS: SPARKLE_ENABLED ICLOUD_SYNC_ENABLED $(inherited)
   MenuMinesTests:
     type: bundle.unit-test
     platform: macOS

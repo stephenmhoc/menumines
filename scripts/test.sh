@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 #
 # Runs the tests, then compiles the released configuration. Tests run on Debug, which has
-# Sparkle compiled out, so only building Release proves that code still compiles. Run this
-# before every commit.
+# Sparkle and iCloud compiled out, so only building Release proves that code still compiles.
+# Run this before every commit.
 
 set -euo pipefail
 

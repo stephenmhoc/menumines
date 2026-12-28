@@ -113,6 +113,20 @@ jobs:
 
           security find-identity -v -p codesigning "$KEYCHAIN_NAME"
 
+      # ── Install Provisioning Profile ──
+
+      # What lets the app use iCloud. Not a secret, since every copy of the app carries it, but it
+      # has to go with the certificate, so it's kept beside it and replaced along with it.
+      - name: Install Provisioning Profile
+        env:
+          DEVELOPER_ID_PROFILE_BASE64: ${{ secrets.DEVELOPER_ID_PROFILE_BASE64 }}
+        run: |
+          PROFILE_PATH="$RUNNER_TEMP/menumines.provisionprofile"
+          trap 'rm -f "$PROFILE_PATH"' EXIT
+          echo "$DEVELOPER_ID_PROFILE_BASE64" | base64 --decode > "$PROFILE_PATH"
+          PROFILE_UUID=$(scripts/install-provisioning-profile.sh "$PROFILE_PATH")
+          echo "PROFILE_UUID=$PROFILE_UUID" >> "$GITHUB_ENV"
+
       # ── Store Notarization Credentials ──
 
       - name: Store Notarization Credentials
@@ -197,6 +211,7 @@ jobs:
             DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
             CODE_SIGN_STYLE=Manual \
             CODE_SIGN_IDENTITY="Developer ID Application" \
+            MENUMINES_PROFILE="$PROFILE_UUID" \
             MARKETING_VERSION="$VERSION" \
             CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
             SENTRY_DSN="$SENTRY_DSN" \
@@ -235,6 +250,11 @@ jobs:
             <string>manual</string>
             <key>signingCertificate</key>
             <string>Developer ID Application</string>
+            <key>provisioningProfiles</key>
+            <dict>
+              <key>com.merimerimeri.MenuMines</key>
+              <string>${PROFILE_UUID}</string>
+            </dict>
           </dict>
           </plist>
           EOF
@@ -245,6 +265,10 @@ jobs:
             -archivePath "$ARCHIVE_PATH" \
             -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
             -exportPath "$EXPORT_PATH"
+
+      - name: Check That the App Opens
+        timeout-minutes: 5
+        run: scripts/check-signed-app.sh "$EXPORT_PATH/MenuMines.app"
 
       # ── Notarize ──
 

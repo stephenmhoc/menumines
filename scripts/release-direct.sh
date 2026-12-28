@@ -20,6 +20,7 @@ set -euo pipefail
 #   APPLE_TEAM_ID         - Your Apple Developer Team ID
 #   SPARKLE_PRIVATE_KEY   - EdDSA private key for Sparkle signing
 #   SPARKLE_PUBLIC_ED_KEY - Sparkle public key. Without it the app can't verify updates.
+#   DEVELOPER_ID_PROFILE  - Path to the provisioning profile for that certificate, for iCloud
 #
 # Optional environment variables:
 #   SENTRY_DSN            - Sentry DSN for crash reporting
@@ -160,6 +161,9 @@ check_required_env "APPLE_ID_PASSWORD"
 check_required_env "APPLE_TEAM_ID"
 check_required_env "SPARKLE_PRIVATE_KEY"
 check_required_env "SPARKLE_PUBLIC_ED_KEY"
+check_required_env "DEVELOPER_ID_PROFILE"
+
+PROFILE_UUID=$("$PROJECT_DIR/scripts/install-provisioning-profile.sh" "$DEVELOPER_ID_PROFILE")
 
 REPO=$(gh repo view --json nameWithOwner -q '.nameWithOwner')
 
@@ -231,6 +235,7 @@ xcodebuild clean archive \
     DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
     CODE_SIGN_STYLE=Manual \
     CODE_SIGN_IDENTITY="Developer ID Application" \
+    MENUMINES_PROFILE="$PROFILE_UUID" \
     MARKETING_VERSION="$VERSION" \
     CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
     SENTRY_DSN="${SENTRY_DSN:-}" \
@@ -245,6 +250,7 @@ xcodebuild clean archive \
     DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
     CODE_SIGN_STYLE=Manual \
     CODE_SIGN_IDENTITY="Developer ID Application" \
+    MENUMINES_PROFILE="$PROFILE_UUID" \
     MARKETING_VERSION="$VERSION" \
     CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
     SENTRY_DSN="${SENTRY_DSN:-}" \
@@ -282,6 +288,11 @@ cat > "$BUILD_DIR/ExportOptions.plist" <<EOF
   <string>manual</string>
   <key>signingCertificate</key>
   <string>Developer ID Application</string>
+  <key>provisioningProfiles</key>
+  <dict>
+    <key>com.merimerimeri.MenuMines</key>
+    <string>${PROFILE_UUID}</string>
+  </dict>
 </dict>
 </plist>
 EOF
@@ -292,6 +303,8 @@ xcodebuild -exportArchive \
     -exportPath "$EXPORT_PATH"
 
 log_info "Archive exported to $EXPORT_PATH"
+
+"$PROJECT_DIR/scripts/check-signed-app.sh" "$EXPORT_PATH/MenuMines.app"
 
 # ──────────────────────────────────────────────────────────────────────────────
 # Notarize app

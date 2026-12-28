@@ -467,7 +467,7 @@ struct DailyResultsCloudTests {
     @Test("Resetting statistics reaches other Macs and stays reset")
     func testResetPropagates() {
         let cloud = FakeCloud()
-        let resetDate = Date(timeIntervalSinceReferenceDate: 5_000)
+        let resetDate = DailyResultsCloud.firstSharedReset.addingTimeInterval(5_000)
         let otherMac = makeStore([daily(20260101)])
         DailyResultsCloud(cloud: cloud, stats: otherMac).sync()
 
@@ -483,12 +483,29 @@ struct DailyResultsCloudTests {
     @Test("A result finished after a reset survives it")
     func testResultAfterResetSurvives() {
         let cloud = FakeCloud()
-        DailyResultsCloud(cloud: cloud, stats: makeStore()).publishReset(at: Date(timeIntervalSinceReferenceDate: 500))
+        let start = DailyResultsCloud.firstSharedReset
+        DailyResultsCloud(cloud: cloud, stats: makeStore()).publishReset(at: start.addingTimeInterval(500))
 
-        let store = makeStore([daily(20260101, at: Date(timeIntervalSinceReferenceDate: 900))])
+        let store = makeStore([daily(20260101), daily(20260102, at: start.addingTimeInterval(900))])
         DailyResultsCloud(cloud: cloud, stats: store).sync()
 
+        expectSeeds(store, [20260102])
+    }
+
+    @Test("A reset made in the App Store version leaves results that were never in iCloud alone")
+    func testOldResetErasesNothing() {
+        let cloud = FakeCloud()
+        DailyResultsCloud(cloud: cloud, stats: makeStore())
+            .publishReset(at: DailyResultsCloud.firstSharedReset.addingTimeInterval(-1))
+
+        let store = makeStore([daily(20260101)])
+        DailyResultsCloud(cloud: cloud, stats: store).sync()
         expectSeeds(store, [20260101])
+
+        // And they get to the player's other Macs.
+        let other = makeStore()
+        DailyResultsCloud(cloud: cloud, stats: other).sync()
+        expectSeeds(other, [20260101])
     }
 }
 

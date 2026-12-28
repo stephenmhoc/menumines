@@ -38,6 +38,10 @@ struct DailyResultsCloud {
     /// Past-daily results, one key per month of puzzle days, like `monthKeyPrefix`.
     static let pastMonthKeyPrefix = "past."
     static let resetKey = "statsResetAt"
+    /// 2026-12-28, when the direct download began to sync. A reset from before then was made in
+    /// the App Store version. It said nothing about results played here, which were never in
+    /// iCloud, so obeying it would erase the only copy.
+    static let firstSharedReset = Date(timeIntervalSinceReferenceDate: 820_108_800)
 
     let cloud: CloudKeyValueStoring
     let stats: StatsStore
@@ -63,9 +67,9 @@ struct DailyResultsCloud {
     func pull() -> Bool {
         var changed = false
 
-        let resetAt = cloud.double(forKey: resetKey)
-        if resetAt > 0 {
-            changed = stats.applyReset(at: Date(timeIntervalSinceReferenceDate: resetAt))
+        let resetAt = Date(timeIntervalSinceReferenceDate: cloud.double(forKey: resetKey))
+        if resetAt >= Self.firstSharedReset {
+            changed = stats.applyReset(at: resetAt)
         }
 
         let remote = (cloud.allKeys.filter { $0.hasPrefix(monthPrefix) } + legacyKeys)
@@ -140,8 +144,9 @@ struct DailyResultsCloud {
 /// back to, and losing them to a new machine or a reinstall is the worst possible time to
 /// lose them. Backed by `NSUbiquitousKeyValueStore`, which needs no CloudKit container.
 ///
-/// Connected only where `ICLOUD_SYNC_ENABLED` is set. The entitlement it needs is a restricted
-/// one: macOS won't launch a build that has it without an embedded provisioning profile.
+/// Connected only where `ICLOUD_SYNC_ENABLED` is set, which is in Release. The entitlement it needs
+/// is a restricted one: macOS won't launch a build that has it without an embedded provisioning
+/// profile. The store is the one the App Store version used, so its players' history is in it.
 @MainActor
 enum StatsSync {
     /// Called with the game when another Mac's results change something here.
@@ -176,6 +181,10 @@ enum StatsSync {
 
         NSUbiquitousKeyValueStore.default.synchronize()
         mayPublish = UserDefaults.standard.bool(forKey: historyReceivedKey)
+        if !mayPublish {
+            // Nor did a reset made here before this Mac synced say anything about what's in iCloud.
+            GameKind.allCases.forEach { StatsStore.of($0).forgetReset() }
+        }
         syncAll()
 
         if !mayPublish {

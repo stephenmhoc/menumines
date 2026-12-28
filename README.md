@@ -8,6 +8,7 @@ MenuMines puts two daily puzzles in the macOS menu bar, Minesweeper and Beacons,
 
 - **Always accessible** - Lives in your menu bar, one click away
 - **Daily puzzles** - The same boards for everyone, every day, with a streak for each game
+- **On all your Macs** - Daily results and streaks stay in step through iCloud
 - **No decisions** - Just open and play, no setup required
 - **Distraction-free** - No dock icon, no clutter
 
@@ -64,7 +65,8 @@ gh workflow run release-direct.yml --ref main -f version=1.2.3 -f release_notes=
 ```
 
 The `release-direct.yml` workflow:
-1. Builds the `Release` configuration and signs it with the Developer ID certificate
+1. Builds the `Release` configuration, signs it with the Developer ID certificate and its provisioning
+   profile, and starts the result once to check that macOS lets it open
 2. Notarizes the app with Apple, then a DMG of it
 3. Makes a ZIP for Sparkle and signs it
 4. Generates `appcast.xml`, signs it and checks the signature
@@ -77,7 +79,7 @@ The feed has a fixed URL because `Latest` can move: another release once claimed
 auto-updates broke silently for two months. Tags still end in `-direct` because the App Store releases
 had the plain ones.
 
-`scripts/release-direct.sh` does the same from a Mac that has the certificate and keys.
+`scripts/release-direct.sh` does the same from a Mac that has the certificate, profile and keys.
 
 ### Required GitHub Secrets
 
@@ -85,6 +87,7 @@ had the plain ones.
 |--------|-------------|
 | `DEVELOPER_ID_CERT_BASE64` | Base64-encoded Developer ID Application certificate |
 | `DEVELOPER_ID_CERT_PASSWORD` | Certificate password |
+| `DEVELOPER_ID_PROFILE_BASE64` | Base64-encoded Developer ID provisioning profile, for iCloud. Made for that one certificate, so replace the two together |
 | `APPLE_ID` | Apple ID for notarization |
 | `APPLE_ID_PASSWORD` | App-specific password for notarization |
 | `APPLE_TEAM_ID` | Apple Developer Team ID |
@@ -99,7 +102,7 @@ After adding the Sparkle package, build the project to generate the key tool:
 
 ```bash
 # Build to fetch Sparkle package
-xcodebuild -scheme MenuMines -configuration Release
+xcodebuild -scheme MenuMines -configuration Release CODE_SIGNING_ALLOWED=NO
 
 # Find and run the key generator
 ./DerivedData/MenuMines-*/SourcePackages/artifacts/sparkle/Sparkle/bin/generate_keys
