@@ -21,8 +21,8 @@ enum Constants {
         static let showStreaks = "com.menumines.showStreaks"
 
         /// Controls whether continuous play mode is enabled.
-        /// When true (default), after completing the daily puzzle, users can continue
-        /// playing unlimited random puzzles. Only the daily puzzle counts toward streaks.
+        /// When true (default), the app opens on a new random puzzle once the daily is done.
+        /// When false, it opens on the finished daily. New Game deals a random one either way.
         static let continuousPlay = "com.menumines.continuousPlay"
 
         /// Whether crash and failure reports are sent. On unless the player turns it off.

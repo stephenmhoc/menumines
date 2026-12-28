@@ -167,7 +167,7 @@ Every day, MenuMines generates a new puzzle using a deterministic seed based on 
 - You can compare times with friends
 - Come back tomorrow for a fresh challenge
 
-Continuous Play is enabled by default. After completing the daily puzzle, you can keep playing unlimited random puzzles. Only the daily puzzle counts toward streaks.
+After the daily puzzle, win or lose, New Game deals as many random puzzles as you like. Only the daily puzzle counts toward streaks. MenuMines opens on a random puzzle once the daily is done; turn Continuous play off in Settings to have it open on the finished daily instead.
 
 Each daily Minesweeper board starts fully covered, with the same safe opening cell marked by a dot, so every player can begin from the identical position. Opening a mine on a daily loses. Random puzzles guarantee a safe first click instead.
 
