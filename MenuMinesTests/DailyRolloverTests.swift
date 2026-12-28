@@ -290,17 +290,16 @@ struct DailyRolloverTests {
     }
 
     @Test("checkForDailyRollover does nothing when game is in progress")
-    func testCheckRolloverDoesNothingWhenInProgress() {
+    func testCheckRolloverDoesNothingWhenInProgress() throws {
         clearAllUserDefaults()
         defer { tearDown() }
 
         // Create a game with yesterday's seed that's in progress
         let yesterdaySeed = yesterdaySeed()
-        let board = Board(seed: yesterdaySeed)
+        let board = Board(dailySeed: yesterdaySeed)
         let gameState = GameState(board: board, dailySeed: yesterdaySeed)
-        gameState.reveal(row: 0, col: 0)
-
-        #expect(gameState.status == .playing)
+        // Not a fixed cell, which is a mine on some days.
+        try makeOpeningMove(gameState)
 
         let boardBefore = gameState.board
 
@@ -556,17 +555,17 @@ struct DailyRolloverTests {
     }
 
     @Test("Scenario: In-progress game rolls over after completion on next popover open")
-    func testScenarioInProgressGameRollsOverAfterCompletion() {
+    func testScenarioInProgressGameRollsOverAfterCompletion() throws {
         clearAllUserDefaults()
         defer { tearDown() }
 
         // 1. User has in-progress game from day 1
         let day1Seed = yesterdaySeed()
-        let day1Board = Board(seed: day1Seed)
+        let day1Board = Board(dailySeed: day1Seed)
         let gameState = GameState(board: day1Board, dailySeed: day1Seed)
 
-        gameState.reveal(row: 0, col: 0)
-        #expect(gameState.status == .playing)
+        // Not a fixed cell, which is a mine on some days.
+        try makeOpeningMove(gameState)
 
         // Save as in-progress
         gameState.save()
