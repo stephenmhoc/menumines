@@ -64,7 +64,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             -resultBundlePath TestResults.xcresult
 
-      # Debug has no Sparkle code in it, so only this compiles that.
+      # Debug has no Sparkle or iCloud code in it, so only this compiles that.
       - name: Build Release Configuration
         run: |
           xcodebuild build \

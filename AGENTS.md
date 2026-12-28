@@ -33,6 +33,7 @@ MenuMines/
 ├── Constants.swift             # UserDefaults keys for settings
 ├── UpdateManager.swift         # Sparkle, compiled into released builds only
 ├── Info.plist
+├── MenuMines.entitlements      # iCloud, and nothing else. Release only
 ├── PrivacyInfo.xcprivacy
 ├── Models/                     # Shared by every game
 │   ├── AccessibilityAnnouncer.swift # Debounced VoiceOver announcements, Minesweeper cell descriptions
@@ -53,7 +54,7 @@ MenuMines/
 │   ├── SessionSnapshot.swift   # Where a game's saved games are kept
 │   ├── StatsStore.swift        # A game's results, one store per game (`StatsStore.of`)
 │   ├── StatsStore+PastDailies.swift # Past-daily results: metrics, recording, merging
-│   ├── StatsSync.swift         # iCloud key-value sync, not connected yet (`ICLOUD_SYNC_ENABLED`)
+│   ├── StatsSync.swift         # iCloud key-value sync, in Release only (`ICLOUD_SYNC_ENABLED`)
 │   ├── Telemetry.swift         # The only file that talks to Sentry
 │   ├── Minesweeper/
 │   │   ├── Board.swift         # 9x9 grid, mine placement, reveal logic
@@ -121,7 +122,7 @@ MenuMinesTests/                 # XCTest and Swift Testing suites, hosted by the
 ├── GameStateTestHelpers.swift
 ├── BoardThemeTests.swift, MenuBarIconStateTests.swift, SettingsTests.swift, SettingsViewLayoutTests.swift
 └── StatsStoreTests.swift
-scripts/                        # test.sh, set-version.sh, install-sentry-cli.sh, check-sparkle-key.swift, release-direct.sh, notarize.sh, make_app_icon.py
+scripts/                        # test.sh, set-version.sh, install-sentry-cli.sh, install-provisioning-profile.sh, check-signed-app.sh, check-sparkle-key.swift, release-direct.sh, notarize.sh, make_app_icon.py
 ```
 
 ## Project File and Build Identities
@@ -129,13 +130,13 @@ scripts/                        # test.sh, set-version.sh, install-sentry-cli.sh
 `project.yml` is the source of truth for the Xcode project; edit it and run `xcodegen generate`.
 The generated `MenuMines.xcodeproj` stays committed so CI doesn't need XcodeGen.
 
-| Configuration | Bundle ID | Icon | Sparkle |
-| --- | --- | --- | --- |
-| Debug | `com.merimerimeri.MenuMines.dev` | `AppIcon-Dev` | No |
-| Release | `com.merimerimeri.MenuMines` | `AppIcon` | Yes (`SPARKLE_ENABLED`) |
+| Configuration | Bundle ID | Icon | Sparkle | iCloud |
+| --- | --- | --- | --- | --- |
+| Debug | `com.merimerimeri.MenuMines.dev` | `AppIcon-Dev` | No | No |
+| Release | `com.merimerimeri.MenuMines` | `AppIcon` | Yes (`SPARKLE_ENABLED`) | Yes (`ICLOUD_SYNC_ENABLED`) |
 
 There's one app target. Debug has its own identity so it can't touch a real install's defaults, stats
-or iCloud data. Because Debug compiles no Sparkle code, `scripts/test.sh` also builds Release.
+or iCloud data. Because Debug compiles no Sparkle or iCloud code, `scripts/test.sh` also builds Release.
 
 ### App Icon
 
@@ -386,17 +387,25 @@ in (past any reset made here) and unfinished dailies come along where they don't
 ### Sandbox and Entitlements
 
 The app must NOT be sandboxed: Sparkle's installer fails with the sandbox on, because its XPC services
-can't communicate through it. It needs no entitlements, so there's no entitlements file.
+can't communicate through it. Its one entitlement is for iCloud key-value storage, which `StatsSync` uses.
 
-iCloud key-value storage is allowed for Developer ID apps, but its entitlement is a restricted one:
-macOS refuses to launch an app that has it without a matching embedded provisioning profile. Game Center
-isn't available outside the App Store.
+That entitlement is a restricted one: macOS kills an app that has it as it starts, unless the
+provisioning profile embedded in it allows it **and names the certificate that signed it**. Signing and
+notarizing succeed regardless, so `scripts/check-signed-app.sh` starts the finished app
+(`--launch-check`, which quits before reading anything) before a release goes further. The profile and
+the certificate are a pair: a new certificate needs a new profile, and both secrets change together.
+A Release build signed without that profile won't open.
+
+The store's identifier is the App Store version's, so its players' results are already in it. Never
+change it. Resets from before the two shared it are ignored (`DailyResultsCloud.firstSharedReset`):
+they'd erase results played here that were never in iCloud. Game Center isn't available outside the App Store.
 
 ### Release Flow
 
 Both `scripts/release-direct.sh` and `.github/workflows/release-direct.yml` follow the same pipeline:
 
-1. Build & archive the `MenuMines` scheme in its `Release` configuration
+1. Install the provisioning profile, then build & archive the `MenuMines` scheme in its `Release`
+   configuration, and check that the exported app opens
 2. Notarize the app, then create and notarize the DMG
 3. Create a ZIP from the same staged `MenuMines.app` for Sparkle
 4. Sign the **ZIP** (not DMG) with Sparkle's `sign_update` tool
@@ -427,8 +436,8 @@ See the [Distribution section in README.md](README.md#distribution) for the rele
 # Regenerate the project, run tests, and build the released configuration
 scripts/test.sh
 
-# Build release
-xcodebuild -scheme MenuMines -configuration Release
+# Build release (unsigned, since signing it takes the provisioning profile)
+xcodebuild -scheme MenuMines -configuration Release CODE_SIGNING_ALLOWED=NO
 
 # Run tests (code signing must be disabled to avoid Team ID mismatch errors)
 xcodebuild test -scheme MenuMines CODE_SIGNING_ALLOWED=NO CODE_SIGN_IDENTITY=""

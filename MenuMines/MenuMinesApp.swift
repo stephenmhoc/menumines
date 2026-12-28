@@ -15,7 +15,11 @@ struct MenuMinesApp: App {
     }
 
     init() {
-        // First, because it can bring the player's choice about crash reports with it.
+        // The release starts the finished app to see that macOS lets it run. See
+        // scripts/check-signed-app.sh. Before anything else, so that it leaves nothing behind.
+        if CommandLine.arguments.contains("--launch-check") { exit(0) }
+
+        // Then this, because it can bring the player's choice about crash reports with it.
         if !Self.isRunningTests {
             AppStoreImport.runOnce()
         }
